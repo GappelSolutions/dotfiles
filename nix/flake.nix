@@ -62,16 +62,33 @@
         opencode = final.callPackage ./pkgs/opencode/package.nix { };
       };
 
+      # GdmUi's CI pins bun (src/GdmUi/infrastructure/azure-pipelines.yml bunVersion), and bun
+      # versions hoist bun.lock differently; nixpkgs lags behind, so match CI here.
+      bunOverlay = final: prev: {
+        bun = prev.bun.overrideAttrs (_old: rec {
+          version = "1.4.5";
+          src = final.fetchurl {
+            url = "https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-${
+              { x86_64-linux = "linux-x64"; aarch64-darwin = "darwin-aarch64"; }.${final.stdenv.hostPlatform.system}
+            }.zip";
+            hash = {
+              x86_64-linux = "sha256-lFWbO1KJlaSUUvnyQEzsdPLv19BuCgAKjNIUsCw2Zus=";
+              aarch64-darwin = "sha256-tda8LhPK8U5XyJZh6J79Bz/xYWW0G/5DiCYWQQYJzRA=";
+            }.${final.stdenv.hostPlatform.system};
+          };
+        });
+      };
+
       darwinPkgs = import nixpkgs {
         system = darwinSystem;
         config.allowUnfree = true;
-        overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ];
+        overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ];
       };
 
       linuxPkgs = import nixpkgs {
         system = linuxSystem;
         config.allowUnfree = true;
-        overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ];
+        overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ];
       };
 
       mkLinuxScript = name: path: linuxPkgs.writeShellApplication {
@@ -103,7 +120,7 @@
           system = linuxSystem;
           specialArgs = { inherit inputs; };
           modules = [
-            { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+            { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
             ./hosts/desktop/cgpp-t14/configuration.nix
             home-manager.nixosModules.home-manager
             {
@@ -129,7 +146,7 @@
           system = linuxSystem;
           specialArgs = { inherit inputs; };
           modules = [
-            { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+            { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
             disko.nixosModules.disko
             ./disko/cgpp-t14.nix
             ./hosts/desktop/cgpp-t14/recovery-configuration.nix
@@ -174,7 +191,7 @@
         system = darwinSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           ./hosts/macbook/darwin.nix
           agenix.darwinModules.default
           home-manager.darwinModules.home-manager
@@ -194,7 +211,7 @@
         system = linuxSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           ./hosts/dev/configuration.nix
           home-manager.nixosModules.home-manager
           {
@@ -251,7 +268,7 @@
         system = linuxSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           inputs.nixos-wsl.nixosModules.default
           agenix.nixosModules.default
           ./hosts/wsl/configuration.nix
