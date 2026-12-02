@@ -1,6 +1,12 @@
 [wsl2]
 guiApplications=false
+# Leave 4 of 16 cores to Windows so heavy WSL load (agents, nix builds)
+# can't starve the desktop.
+processors=12
 
 [experimental]
 # Shrink VHDs on fstrim so space freed inside WSL returns to C:.
 sparseVhd=true
+# Release idle Linux page cache back to Windows. Without this the VM kept
+# ~20 GB of cache and pushed Windows to its commit limit (system-wide lag).
+autoMemoryReclaim=gradual

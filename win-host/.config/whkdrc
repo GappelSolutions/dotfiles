@@ -14,7 +14,9 @@ alt + shift + o         : komorebic reload-configuration
 # spawning a new window every time (headless/marionette instances have no window)
 alt + z                 : if (Get-Process librewolf -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) { komorebic eager-focus librewolf.exe } else { Start-Process librewolf }
 
-alt + q                 : komorebic close
+# Close the focused window, except the yasb bar and launchers like Raycast that never come back
+# after WM_CLOSE (~\.local\bin\komorebi-close.ps1)
+alt + q                 : . ([scriptblock]::Create((Get-Content -Raw "$env:USERPROFILE\.local\bin\komorebi-close.ps1")))
 
 # In any app's Open/Save dialog: pick the files in yazi instead (~\.local\bin\yazi-pick.ps1). Detached:
 # whkd runs every binding in one shell, a picker waiting on yazi would hold up all the others.

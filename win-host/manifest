@@ -46,6 +46,8 @@ dir     win-host/AppData/Roaming/yazi/config/plugins/folderstate.yazi  AppData/R
 file    win-host/assets/komorebi.json                       assets/komorebi.json
 file    win-host/assets/applications.json                   assets/applications.json
 file    win-host/.config/whkdrc                             .config/whkdrc
+# alt+q: close the focused window except yasb and launchers (Raycast) that never come back after WM_CLOSE
+file    win-host/.local/bin/komorebi-close.ps1              .local/bin/komorebi-close.ps1
 file    win-host/.config/yasb/config.yaml                   .config/yasb/config.yaml
 file    win-host/.config/yasb/styles.css                    .config/yasb/styles.css
 
@@ -75,6 +77,9 @@ file    win-host/.local/bin/vis-open.cmd                    .local/bin/vis-open.
 file    win-host/Documents/PowerShell/profile.ps1           Documents/PowerShell/profile.ps1
 file    win-host/.config/atuin/config.toml                  .config/atuin/config.toml
 file    win-host/.wslconfig                                 .wslconfig
+
+# Claude Code on Windows: user-level instructions (config changes land here, via this manifest)
+file    win-host/.claude/CLAUDE.md                          .claude/CLAUDE.md
 
 # T3 Code (Windows desktop client + its local backend)
 seed    win-host/.t3/userdata/settings.json                 .t3/userdata/settings.json
