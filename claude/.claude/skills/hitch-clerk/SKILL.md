@@ -1,6 +1,6 @@
 ---
 name: hitch-clerk
-description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each), blocking links and PRs, states, and when a Task is ready. Load it when a hitch skill reads or writes work items, or when a hitch ticket is fixed by hand. /hitch-clerk publishes the user's own branch as a hitch PR.
+description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each), blocking links and PRs, states, and when a Task is ready. Load it before writing anything to Azure DevOps (work items, PRs, annotations, PR comments), inside or outside the hitch skills. /hitch-clerk publishes the user's own branch as a hitch PR.
 argument-hint: "[task-id | story-id] [branch]"
 ---
 
