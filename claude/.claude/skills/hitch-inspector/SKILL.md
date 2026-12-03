@@ -24,7 +24,7 @@ Output: no bloat. Every claim cites a ref (`<file-key>:<line>`).
 
    Every class except `ok` is an incident.
 4. **Causes**: group the incidents (the extract's and yours) by root cause, not by occurrence. Per group, open the refs and find what led there: an instruction in a hitch skill or agent file (path:line), a missing rule, or the environment (shell aliases, missing tools, auth). Loops and error streaks that other sessions share are environment problems.
-5. **Scorecard**, compared with the previous one:
+5. **Scorecard**, compared with the previous one. Check each item on its **Watch** list: held, regressed or no data.
 
    ```
    **Scorecard** <since> → <until> (vs <previous>)
@@ -54,5 +54,5 @@ Output: no bloat. Every claim cites a ref (`<file-key>:<line>`).
    - Short-lived mechanics since 2026-10-14 (one run each, slow checks and dev in gofers, 2 mechanics per tower; baseline `usage-2026-10-14.md`: 77 rewrites/$38 from long Bash calls + 54/$28 from SendMessage follow-ups per week, peaks of $40–51/h with 7 mechanics). Measure: mechanic rewrites after >5 min idle and their $, peak $/h, session-limit hits, Task lead time (queueing). Queueing hurts lead time: propose 3.
    - Scout on opus · low since 2026-10-16: duck corrections caused by a wrong scout fact.
    - Skeptic A and B both run on opus · high (B's low trial ended 2026-12-03: B alone found 28 vs A 148). Compare `A` alone vs `B` alone and dropped `A` vs `B`; a clear gap means the two runs aren't independent.
-7. **Save** the scorecard and the pitfalls (not the raw extract) to `~/.hitch/inspections/<until>.md`. It's the next baseline.
+7. **Save** the scorecard, the pitfalls and a **Watch** list (what each applied edit should change, observable in the next run) (not the raw extract) to `~/.hitch/inspections/<until>.md`. It's the next baseline.
 8. **Edits**: only on the user's OK. Make them in the dotfiles repo (`claude/.claude/...`), never in the deployed files.
