@@ -7,9 +7,10 @@ The diff is lastMergeTargetCommit → lastMergeCommit: the squash or merge commi
 the test merge of an active one. Both commits are fetched blobless into ~/.cache/hitch/git/<repo-id>,
 so only the blobs the diff reads are downloaded. The PAT goes in a per-command header, never to disk.
 
-Per PR: the comment count against the budget (~1 per 200 added non-test lines), then every added
-comment with the CODE.md patterns a script can recognise. [-] means none: whether it passes the
-"would a reviewer misread the code" test is still the reader's call. Generated files are skipped.
+Per PR: the comment count against the budget (~1 per 200 added non-test lines of code, 1 per 100
+of config), then every added comment with the CODE.md patterns a script can recognise. [-] means
+none: whether it passes the "would a reviewer misread the code" test is still the reader's call.
+Generated files are skipped.
 """
 
 import base64
@@ -25,6 +26,7 @@ CACHE = Path.home() / ".cache/hitch/git"
 
 C_LIKE = {".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".scss", ".css", ".less", ".java", ".kt", ".go", ".rs", ".proto"}
 HASH = {".sh", ".bash", ".py", ".yaml", ".yml", ".toml", ".ps1", ".nix", ".tf", ".conf", ".properties"}
+CONFIG = {".nix", ".yaml", ".yml", ".toml", ".conf", ".tf", ".properties"}
 HASH_NAMES = {"Dockerfile", "Makefile", ".gitignore", ".dockerignore", ".editorconfig"}
 MARKUP = {".html", ".xml", ".csproj", ".props", ".targets", ".config", ".xaml", ".svg"}
 
@@ -60,7 +62,7 @@ TICKET = re.compile(r"#\d+|\b[A-Z][A-Z0-9]+-\d+\b|\b\d{4,}\b")
 
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, capture_output=True, text=True, **kwargs).stdout
+    return subprocess.run(args, check=True, capture_output=True, text=True, errors="replace", **kwargs).stdout
 
 
 def pr_json(pr_id):
@@ -197,6 +199,7 @@ def report(pr_id):
     repo, (base, sha) = fetch(pr)
     files = added_comments(git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", "-M", base, sha))
     code_lines = sum(f["lines"] for p, f in files.items() if not TEST.search(p))
+    config_lines = sum(f["lines"] for p, f in files.items() if not TEST.search(p) and Path(p).suffix in CONFIG)
     rows, non_test, flagged = [], 0, 0
     for path, entry in files.items():
         for comment in entry["comments"]:
@@ -206,7 +209,7 @@ def report(pr_id):
             text = re.sub(r"\s+", " ", " ".join(comment[2]))[:100]
             rows.append(f"  {path}:{comment[0]} [{','.join(found) or '-'}] {text}")
     total = len(rows)
-    budget = code_lines / 200
+    budget = (code_lines - config_lines) / 200 + config_lines / 100
     over = f" over=+{non_test - int(budget)}" if non_test > budget else ""
     return [f"{head}: comments={total} non-test={non_test} budget={budget:.1f} ({code_lines} lines){over} flagged={flagged}",
             *rows]

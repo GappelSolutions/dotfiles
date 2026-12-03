@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Azure DevOps PR checks for hitch-tower.
 #   hitch-pr wait [-i seconds] <pr-id>...  block until one PR changes (status,
-#       draft, votes, comments, pushes), print the changed lines. Run it in the
+#       draft, votes, comments, pushes, conflicts, builds), print the changed lines. Run it in the
 #       background: the harness wakes the session when it exits. Failed polls
 #       (VPN down, token expired) are retried.
 #   hitch-pr status <pr-id>...  one line per PR, as wait prints them.
-#   hitch-pr gate <pr-id>  exit 0 and "READY" when the PR may be merged
+#   hitch-pr gate <pr-id>  exit 0 and "READY" when the PR may be merged (its blocking policies decide on approvals and builds)
 #       automatically, else exit 1 and list every blocker.
 #   hitch-pr annotate <pr-id> <file>  one annotation thread per line of
 #       <file>: "<path>:<line><TAB><text>", or "<path><TAB><text>" for the
@@ -22,18 +22,33 @@ set -euo pipefail
 # project of the org, not only the default one.
 pr_json() { az repos pr show --id "$1" --only-show-errors -o json; }
 
+# Azure returns raw control characters inside strings, which jq rejects.
 pr_api() {
   curl -sf -u ":$AZURE_DEVOPS_EXT_PAT" "${@:4}" \
-    "$(jq -r .repository.url <<<"$1")/pullRequests/$2/$3?api-version=7.1"
+    "$(jq -r .repository.url <<<"$1")/pullRequests/$2/$3?api-version=7.1" |
+    python3 -c 'import json, sys; json.dump(json.load(sys.stdin, strict=False), sys.stdout)'
+}
+
+# green, running, red:<failed pipelines> or expired:<pipelines to re-queue>; - without build policies.
+builds() {
+  az repos pr policy list --id "$1" --only-show-errors -o json | jq -r '
+    [.[] | select(.configuration.type.displayName == "Build")] as $b
+    | [$b[] | select(.status == "rejected" or .status == "broken") | .context.buildDefinitionName] as $red
+    | if ($b | length) == 0 then "-"
+      elif ($red | length) > 0 then "red:" + ($red | join(","))
+      elif any($b[]; (.status == "queued" or .status == "running") and (.context.isExpired | not)) then "running"
+      elif any($b[]; .context.isExpired) then "expired:" + ([$b[] | select(.context.isExpired) | .context.buildDefinitionName] | join(","))
+      else "green" end'
 }
 
 state() {
-  local pr comments
+  local pr comments builds
   pr=$(pr_json "$1") || return 1
+  builds=$(builds "$1") || return 1
   comments=$(pr_api "$pr" "$1" threads |
     jq '[.value[].comments[] | select(.commentType == "text" and (.isDeleted | not))] | length') || return 1
-  jq -r --arg c "$comments" \
-    '"PR \(.pullRequestId) \(.status) draft=\(.isDraft) votes=\([.reviewers[] | "\(.displayName):\(.vote)"] | join(",")) comments=\($c) head=\(.lastMergeSourceCommit.commitId[0:7])"' \
+  jq -r --arg c "$comments" --arg b "$builds" \
+    '"PR \(.pullRequestId) \(.status) draft=\(.isDraft) votes=\([.reviewers[] | "\(.displayName):\(.vote)"] | join(",")) comments=\($c) head=\(.lastMergeSourceCommit.commitId[0:7]) builds=\($b)\(if .mergeStatus == "conflicts" then " CONFLICTS" else "" end)"' \
     <<<"$pr"
 }
 
@@ -56,16 +71,18 @@ wait_prs() {
 }
 
 gate() {
-  local pr threads blockers
+  local pr threads policies blockers
   pr=$(pr_json "$1")
   threads=$(pr_api "$pr" "$1" threads)
-  blockers=$(jq -r --slurpfile t <(printf '%s' "$threads") '
+  policies=$(az repos pr policy list --id "$1" --only-show-errors -o json) || return 1
+  # Approvals and builds count only where the target branch's blocking policies require them.
+  blockers=$(jq -r --slurpfile t <(printf '%s' "$threads") --slurpfile p <(printf '%s' "$policies") '
     .createdBy.id as $author
-    | ([.reviewers[] | select(.vote == 10 and .id != $author and (.isContainer | not))]) as $ok
     | (if .status != "active" then "- status: \(.status)" else empty end),
       (if .isDraft then "- draft" else empty end),
       (if .mergeStatus == "conflicts" then "- merge conflicts" else empty end),
-      (if ($ok | length) == 0 then "- no approval (10) from anyone but the author" else empty end),
+      ($p[0][] | select(.configuration.isBlocking and .status != "approved" and .status != "notApplicable")
+        | "- policy \([.configuration.type.displayName, .context.buildDefinitionName] | map(select(.)) | join(" ")): \(.status)"),
       (.reviewers[] | select(.vote < 0) | "- vote \(.vote): \(.displayName)"),
       ($t[0].value[]
         | select(.isDeleted | not)
@@ -73,7 +90,7 @@ gate() {
         | ([.comments[] | select(.commentType == "text" and (.isDeleted | not) and .author.id != $author)] | last) as $last
         | select($last != null)
         | "- unaddressed \(.threadContext.filePath // "(PR)"):\(.threadContext.rightFileStart.line // "") \($last.author.displayName): \($last.content | gsub("\\s+"; " ") | .[0:100])")
-  ' <<<"$pr")
+  ' <<<"$pr") || return 1
   if [[ -z $blockers ]]; then
     echo "PR $1 READY"
   else
@@ -103,7 +120,7 @@ annotate() {
 stats() {
   local id pr
   for id in "$@"; do
-    pr=$(pr_json "$id")
+    pr=$(pr_json "$id") || continue
     jq -r --slurpfile t <(pr_api "$pr" "$id" threads) --slurpfile it <(pr_api "$pr" "$id" iterations) '
       def epoch: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
       def hours($a; $b): if $a and $b then (($b | epoch) - ($a | epoch)) / 3600 * 10 | round / 10 | tostring + "h" else "-" end;

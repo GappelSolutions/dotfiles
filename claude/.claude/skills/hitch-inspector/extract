@@ -26,7 +26,7 @@ ERROR_STREAK = 3
 REWORK = 6
 
 HITCH_SKILL = re.compile(r"Base directory for this skill: \S*/skills/(hitch-[\w-]+)")
-PR_REF = re.compile(r"hitch-pr (?:gate|annotate|stats) (\d+)|hitch-pr wait(?: -i \d+)?((?: \d+)+)|az repos pr \w+ --id (\d+)")
+PR_REF = re.compile(r"hitch-pr (?:gate|annotate|stats) (\d{3,})|hitch-pr wait(?: -i \d+)?((?: \d{3,})+)|az repos pr \w+ --id (\d{3,})")
 POLL = re.compile(r"hitch-pr wait")
 DENIED = re.compile(r"doesn't want to proceed|Permission to use .* has been denied|user (rejected|denied)")
 SEVERITY = re.compile(r"^\s*- \[(blocker|fix|nit|question)\]", re.M)

@@ -42,7 +42,7 @@ Everything below is the full duck.
 
 ## Research: blind scouts
 
-- Spawn `hitch-scout` agents in the background, one narrow current-state question each. Start with 3–5, and add more whenever a question needs a fact.
+- Spawn `hitch-scout` agents in the background, one narrow current-state question each. Start with 3–5, one of them on existing UI for it when the feature has a UI, and add more whenever a question needs a fact.
 - Never give a scout the feature intent, ticket text or proposed solution. Scouts describe what exists.
 - Finding facts is your job, never the user's. Only questions downstream of a running scout wait for it.
 - Before a scout fact settles a one-way door, open the cited `path:line` yourself.
@@ -54,7 +54,7 @@ Build a design tree: each decision branches into the decisions that depend on it
 
 Order:
 1. **Scope**: behavior, who it's for, what's out.
-2. **System design**: contracts, schemas, queues, stores, and the queries against them. Probe scale, failure and change over time.
+2. **System design**: contracts, schemas, queues, stores, and the queries against them. Probe scale, failure and change over time: per-hop latency, retries per error class, retention vs the ranges the UI offers, parity with any page it replaces, and the path to the integration branch.
 3. **Program design**: modules, seams, types, test boundaries.
 
 Before moving to program design, ask: "System design settled?"
@@ -69,7 +69,7 @@ Classify every decision with a door check:
   - Challenge once, concretely. After that, the user's call stands.
 
 Rounds:
-- At most 3 questions per round, one-way doors first. Everything else goes on one line: `Still open: …`.
+- At most 3 questions per round, one-way doors first. The user says `all`: every frontier question in one round. Everything else goes on one line: `Still open: …`.
 - A question that depends on another open question waits for a later round.
 - Numbering continues across rounds. Accept terse answers ("Q4 b").
 - If the user pushes back, discuss it. Don't rewrite anything while a decision is still open.

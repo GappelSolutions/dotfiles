@@ -2,6 +2,12 @@
 
 When a step doesn't need my input, keep going. Put status notes in the same message as your next action. Stop and ask only when you can't continue without me, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
 
+- Ambiguous target, scope or option: restate how you read it in one line, then go on.
+- Before "done": run it the way I will (real model/API call, page rendered where I see it, reachable from T3/Windows) and say what ran. Tests alone aren't done.
+- Long sessions: keep my open asks in a scratchpad file (it survives compaction); before "done", mark each done or not.
+- No bloat: keywords, bullets, one line per fact.
+- No AI attribution in commits, PRs or comments.
+
 # Dotfiles
 
 Repo root: `~/dev/misc/dotfiles` (not `~/dev/dotfiles`). Every home-manager-managed config (`~/.claude/`, `~/.config/*`, `~/.codex/`, …) is a read-only symlink into the nix store — edit the source in the repo, never the deployed file, then rebuild (`rbw` on WSL, `rb` elsewhere).
@@ -36,7 +42,7 @@ Never run `playwright install` (browsers are provided system-wide, download is d
 
 - Project already has `playwright`/`@playwright/test`: use its own install/config.
 - Ad hoc/no project: use `nix/scripts/browser-scratch/` (git-tracked, pinned to the installed browser revision).
-- Prefer `innerText()`/`getComputedStyle` reads over screenshots; script one bounded flow and stop; always `browser.close()`.
+- Prefer `innerText()`/`getComputedStyle` reads over screenshots, unless layout is the change (then screenshot and look at it); script one bounded flow and stop; always `browser.close()`.
 
 # Work
 

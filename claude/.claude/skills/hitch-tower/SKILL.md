@@ -1,6 +1,6 @@
 ---
 name: hitch-tower
-description: Execute the Tasks hitch-duck sliced, one PR each. Per Task a readiness gate, implementation in its own worktree, dev validation and an annotated draft PR for your feedback, reviewed per batch at a depth sized to its risk; merges once someone else approves with no comment unaddressed, then starts the next batch until its Stories are done. Start it only when the user asks for it.
+description: Execute the Tasks hitch-duck sliced, one PR each. Per Task a readiness gate, implementation in its own worktree, dev validation and an annotated draft PR for your feedback, reviewed per batch at a depth sized to its risk; merges once the target branch's policies pass with no comment unaddressed, then starts the next batch until its Stories are done. Start it only when the user asks for it.
 argument-hint: "<story-id... | task-id... | ghost>"
 ---
 
@@ -16,6 +16,8 @@ Input: `$ARGUMENTS`
 - The user reads code in the PR. In chat: what changed and why, never the code itself.
 - PR description and annotations are read by colleagues: raw info a reviewer needs, readable like the tickets.
 - `#flag <note>` from the user marks a moment for `hitch-inspector`. Reply `noted` and carry on.
+- `unattended` from the user: never block on a question. Take your recommended default, note it in `/tmp/hitch-<story-id>/decisions.md`, keep going, and show that list numbered once at the end.
+- The `Never` list in `CODE.md` binds you and every agent you run.
 
 ## Crew
 
@@ -24,7 +26,7 @@ Input: `$ARGUMENTS`
 | `hitch-bouncer` | loads a Task and its Story from Azure: brief + Ready verdict | haiku · medium |
 | `hitch-mechanic` | builds one Task in its worktree, or one fix round on it; returns a hand-off with annotations | opus · effort per run, step 3 |
 | `hitch-gofer` | tool-call chains: dev deploy + checks, screenshot, slow checks (full suite, e2e), after-merge pipelines + check | haiku · medium |
-| `hitch-skeptic` | review of a batch: one, or two independently at tier `full` | opus · high · B at `full`: opus · low |
+| `hitch-skeptic` | review of a batch: one, or two independently at tier `full` | opus · high |
 | `hitch-referee` | tier `full`: verifies both reviews, the final fix list per Task | opus · high |
 | `general-purpose` | the `hitch-janitor` skill once the Story is done | opus · low |
 | `general-purpose` | the `hitch-focus` skill per PR before its report: the PR map (blocks, focus points, effects) | opus · medium |
@@ -58,7 +60,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
    git fetch origin
    git worktree add ~/.local/state/hitch/wt/<repo>/<task-id> -b <branch> origin/<default>
    ```
-   `<default>`: `git symbolic-ref --short refs/remotes/origin/HEAD`. `<branch>`: the naming rule in the repo's CLAUDE.md/AGENTS.md or its pre-PR skill, with the Task's ID and title, e.g. `<initials>_T<task-id>_<Title_Words>`, with the placeholders filled in as in your own branches (`git for-each-ref refs/remotes --format='%(authoremail) %(refname:short)'`). No rule: the convention in `git branch -r`.
+   `<default>`: the integration branch named in the repo's CLAUDE.md/README (e.g. `dev`), else `git symbolic-ref --short refs/remotes/origin/HEAD`. `<branch>`: the naming rule in the repo's CLAUDE.md/AGENTS.md or its pre-PR skill, with the Task's ID and title, e.g. `<initials>_T<task-id>_<Title_Words>`, with the placeholders filled in as in your own branches (`git for-each-ref refs/remotes --format='%(authoremail) %(refname:short)'`). No rule: the convention in `git branch -r`.
 3. **Build**: `hitch-mechanic` with the worktree and the brief. It returns a hand-off.
    - **Effort**: you pick it for every mechanic run (build, Open re-run, fix, feedback, dev failure, conflict) by what that run changes, not by the Task. Pass it as the effort override and state it in one line with the reason.
      - `high`: new code with real logic (domain rules, algorithms, state, queries, parsing, concurrency, failure handling). UI design work (a new or reshaped page, component, layout or visual style, not a wiring or logic change behind an existing UI): every run on it, low effort UI comes out generic.
@@ -71,7 +73,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
    - **Tier**, from `git diff --stat <base>...HEAD` and the touched paths, the batch's highest. State it in one line with the reason.
      - `none`: nothing to judge. Generated or lock files only, a revert, a version or config bump.
      - `one`, the default: one `hitch-skeptic`. Its findings are the Fix list, its questions the Open items.
-     - `full`: a migration or schema change, auth or secrets, a contract between services, concurrency or failure handling (queues, retries, transactions), > ~400 changed lines outside tests and generated files, or the user asks. Two `hitch-skeptic` runs in parallel with the same input, neither sees the other, B with the effort override `low` (trial, measured by `hitch-inspector`). Each writes to `/tmp/hitch-<story-id>/review-<batch>-<A|B>.md` and returns only the path. Then `hitch-referee` with the same input plus both files.
+     - `full`: a migration or schema change, auth or secrets, a contract between services, concurrency or failure handling (queues, retries, transactions), > ~400 changed lines outside tests and generated files, or the user asks. Two `hitch-skeptic` runs in parallel with the same input, neither sees the other. Each writes to `/tmp/hitch-<story-id>/review-<batch>-<A|B>.md` and returns only the path. Then `hitch-referee` with the same input plus both files.
    - Input per Task: the worktree, the base, the brief, the hand-off.
    - After it: `git update-ref refs/hitch/<task-id>/base <base>` and `refs/hitch/<task-id>/reviewed HEAD`. Local only, never pushed.
    - The **Fix** list per Task goes to a fresh mechanic for that Task. The **Open** items go to the user in step 7.
@@ -82,7 +84,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
    - Idle namespaces are scaled to 0, each deployment keeping its count in the annotation `hitch/idle-replicas`. Right after taking the lease, before any deploy, restore them: `oc get deploy -n <ns> -o jsonpath='{range .items[?(@.metadata.annotations.hitch/idle-replicas)]}{.metadata.name} {.metadata.annotations.hitch/idle-replicas}{"\n"}{end}' | while read -r d r; do oc scale deploy/$d -n <ns> --replicas=$r && oc annotate deploy/$d -n <ns> hitch/idle-replicas-; done`
    - Keep it until the Task is closed, so feedback redeploys land in the same place. Then `oc delete configmap hitch-lease -n <ns>`.
    - Before every deploy: `data.task` still `<task-id>` → `oc annotate configmap hitch-lease -n <ns> hitch/renewed=$(date -u +%FT%TZ) --overwrite`; gone or another Task's → lease a free one again. `hitch-reaper` (systemd timer, every 10 min) releases a lease whose Task is closed, whose PRs are all closed, or that has no PR and wasn't renewed for 3 h.
-   - A `hitch-gofer` with the worktree, `<ns>`, the Task's dev checks, and whether it's a UI change: it deploys, checks and screenshots. A failure in the code: a fresh mechanic with its report, then a new gofer.
+   - A `hitch-gofer` with the worktree, `<ns>`, the Task's dev checks, and whether it's a UI change: it deploys, checks and screenshots. Look at the screenshot yourself before the report. A failure in the code: a fresh mechanic with its report, then a new gofer.
 6. **Draft PR**: `git push -u origin <branch>`, create the draft as in `hitch-clerk`, then `hitch-pr annotate <pr> <file>` with the last hand-off's annotations. Add the gofer's deployed URL to the description, and for a UI change upload its screenshot, as in `hitch-clerk`. Again after a push with a new screenshot.
 7. **Report** per Task:
    ```
@@ -108,9 +110,10 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
 11. **Wait**: run `hitch-pr wait <pr-id>...` in the background on every open PR. It exits on any status, draft, vote or comment change. Then, per changed PR:
     - New comments from others: one line each, plus a proposed reply or fix. Post and push nothing without the user's OK. Resolve threads only as in `hitch-clerk`: `fixed` once the fix is pushed, `wontFix` with the reason. A reply alone leaves the thread open.
     - Then `hitch-pr gate <pr>`:
-      - READY (someone else approved with 10, no negative vote, no unaddressed thread, no conflicts): complete the PR as in `hitch-clerk`. The user's approval of the workflow covers this. No need to ask.
+      - READY (the target branch's blocking policies pass, approvals and builds included, no negative vote, no unaddressed thread, no conflicts): complete the PR as in `hitch-clerk`. The user's approval of the workflow covers this. No need to ask.
       - BLOCKED: show the blockers unless they're only "no approval yet", and keep waiting.
     - `completed`: claim it first, `mkdir -p ~/.local/state/hitch/after-merge && echo "tower $(date -u +%FT%TZ) PR <pr>" > ~/.local/state/hitch/after-merge/<task-id>`. A record already there: another session or `hitch-reaper` ran it, so show its `RESULT` and don't run it again. Then **After merge** as in `hitch-clerk`, and append `RESULT: pass` or `RESULT: fail <why>` to the record. Pass: close the Task, release the dev namespace, `git worktree remove <path>`, `git branch -d <branch>` (never force), `git update-ref -d` both `refs/hitch/<task-id>/*`. Recompute the frontier and go to step 1.
+    - `CONFLICTS` or `builds=red:<pipelines>` in the status: a fresh mechanic (rebase, or the failed pipeline's log), then push. `expired:<pipelines>`: re-queue them (`az repos pr policy queue`). A push isn't done until its builds are green.
     - Restart the wait with the PRs still open.
     - Every user message, whatever it's about, starts with `hitch-pr status <pr-id>...` on the Loop's open PRs: the user often merges on Azure themselves. A `completed` one goes through the step above before the reply.
 12. **Done**, per Story: once its Tasks are all `Closed`, close it as in `hitch-clerk`, run `hitch-janitor` in a `general-purpose` agent, model `opus`, effort `low` (`Follow ~/.claude/skills/hitch-janitor/SKILL.md for Story <id> in <repo path>.`), and report its findings. The Loop goes on with the other Stories.

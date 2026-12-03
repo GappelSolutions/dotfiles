@@ -24,7 +24,7 @@ Input: `[task-id | story-id | ghost] [branch]`, all optional. `ghost` (or a `/hi
    az repos pr create --draft ...                 # as in PR, --work-items <task-id> <story-id>
    ~/.claude/skills/hitch-tower/hitch-pr annotate <pr> annotations.tsv
    ```
-   Then `hitch-jury <pr>`, at the tier it picks, with no other review agents: your own PR, so it applies every fix, pushes and syncs the description and annotations. Its Open items: ask before publishing. Then `az repos pr update --id <pr> --draft false` (reviewers get notified here). The user says `draft`: skip that.
+   Then `hitch-jury <pr>`, at the tier it picks, with no other review agents: your own PR, so it applies every fix, pushes and syncs the description and annotations. Its Open items: ask before publishing. Then `~/.claude/skills/hitch-inspector/comments <pr>`: over budget, cut the comments that fail the test in `hitch-tower/CODE.md`, push, sync. Then `az repos pr update --id <pr> --draft false` (reviewers get notified here). The user says `draft`: skip that.
 6. **Sync** (the PR exists, e.g. after a push): push unpushed commits (never force). Re-read the diff, then propose in one block: the new description, and the annotations to edit, delete and add, as in **PR**. Only your own annotation threads. Apply on the user's OK.
 7. **States**, as in the lifecycle table, and only if they aren't there yet: Task and Story `New` → `Active`, assigned to the user (someone else holds it: ask). Published: the Task to the taskboard's review column. No Task: the Story alone, no column.
 8. **Report**:
