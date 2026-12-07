@@ -1,14 +1,16 @@
 # Registers vis with Explorer, per user: in "Open with", and as the default for the text formats
-# below. Opens in Rio through .local\bin\vis-open.cmd. Re-run after moving Rio or the profile.
+# below. Opens maximized in a Rex app of its own through .local\bin\vis-open.ps1. Re-run after
+# moving Rex or the profile.
 #
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File win-host\register-vis.ps1
 #
 # An app picked with "Always" (Explorer's UserChoice) still wins over this default; pick vis there.
 $ErrorActionPreference = 'Stop'
 
+# Named when Rio ran it. Kept: an "Always" pick (.csv's) points at it by name, behind a hash
 $progId = 'Rio.Vis'
-$rio = 'C:\Program Files\Rio\rio.exe'
-$visOpen = "$env:USERPROFILE\.local\bin\vis-open.cmd"
+$rex = "$env:LOCALAPPDATA\Superlogical\Rex\rex.exe"
+$visOpen = "$env:USERPROFILE\.local\bin\vis-open.ps1"
 $exts = -split '
   .adoc .bash .bat .c .cc .cfg .cjs .cmd .conf .cpp .cs .csproj .css .csv .diff .dockerfile .env
   .fish .fs .fsproj .gitignore .go .graphql .h .hpp .htm .html .ini .java .js .json .jsonc .jsx .kt
@@ -17,22 +19,22 @@ $exts = -split '
   .vue .xml .yaml .yml .zsh
 '
 
-foreach ($f in $rio, $visOpen) { if (-not (Test-Path $f)) { throw "$f is missing" } }
-# Rio joins -e's arguments with spaces, unquoted: %1 brings its own quotes, the script path can't
-# have any
-if ($visOpen -match ' ') { throw "$visOpen has a space" }
+foreach ($f in $rex, $visOpen) { if (-not (Test-Path $f)) { throw "$f is missing" } }
 
 # CreateSubKey opens existing keys as they are; New-Item -Force would empty them
 function Key($path) { [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Software\Classes\$path") }
 
-$icon = "`"$rio`",0"
+$icon = "`"$rex`",0"
 (Key $progId).SetValue('', 'vis')
 (Key $progId).SetValue('FriendlyTypeName', 'vis')
 (Key "$progId\DefaultIcon").SetValue('', $icon)
 (Key "$progId\Application").SetValue('ApplicationName', 'vis')
 (Key "$progId\Application").SetValue('ApplicationIcon', $icon)
 (Key "$progId\shell\open").SetValue('FriendlyAppName', 'vis')
-(Key "$progId\shell\open\command").SetValue('', ('"{0}" -e cmd.exe /c {1} "\"%1\""' -f $rio, $visOpen))
+# vis-open.ps1 waits for vis; conhost --headless hides pwsh's own console
+$cmd = Key "$progId\shell\open\command"
+$cmd.SetValue('', ('conhost.exe --headless "%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe" -NoProfile ' +
+  '-NonInteractive -File "%USERPROFILE%\.local\bin\vis-open.ps1" "%1"'), 'ExpandString')
 
 foreach ($ext in $exts) {
   (Key $ext).SetValue('', $progId)

@@ -2,7 +2,7 @@
 
 ## Config changes land in the dotfiles repo
 
-Any change to a Windows-side config (komorebi, whkd, yasb, LibreWolf, Rio, pwsh profile, yazi,
+Any change to a Windows-side config (komorebi, whkd, yasb, LibreWolf, Rex, pwsh profile, yazi,
 .wslconfig, Raycast scripts, helper scripts in `~\bin` / `~\.local\bin`, this file, ...) must also land in the
 dotfiles repo in NixOS-WSL: `~/dev/misc/dotfiles` as user `cgpp`, under `win-host/`.
 

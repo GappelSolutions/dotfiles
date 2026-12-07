@@ -1,7 +1,6 @@
 { config, pkgs, ... }:
 
 let
-  zellij-welcome = pkgs.callPackage ../../rust/zellij-welcome { };
   oh-my-pi = pkgs.callPackage ../../pkgs/oh-my-pi/package.nix { };
   agent-of-empires = pkgs.callPackage ../../pkgs/agent-of-empires/package.nix { };
   calldiff = pkgs.callPackage ../../pkgs/calldiff/package.nix { };
@@ -13,7 +12,6 @@ let
 in
 {
   home.packages = [
-    zellij-welcome
     oh-my-pi
     agent-of-empires
     calldiff
@@ -41,7 +39,6 @@ in
     lazydocker
     cotp # TOTP authenticator TUI (alias 2fa)
 
-    zellij
     tmux
     neovim
 

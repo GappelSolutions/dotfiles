@@ -1,7 +1,6 @@
 { config, pkgs, inputs, ... }:
 
 let
-  zellij-welcome = pkgs.callPackage ../../rust/zellij-welcome { };
   lazyops = inputs.lazyops.packages.${pkgs.stdenv.hostPlatform.system}.default;
   oh-my-pi = pkgs.callPackage ../../pkgs/oh-my-pi/package.nix { };
   agent-of-empires = pkgs.callPackage ../../pkgs/agent-of-empires/package.nix { };
@@ -27,7 +26,6 @@ let
 in
 {
   home.packages = [
-    zellij-welcome
     oh-my-pi
     agent-of-empires
     calldiff
@@ -66,7 +64,6 @@ in
     lazydocker
     btop
     bottom
-    zellij
     tmux
     nodejs
     bun

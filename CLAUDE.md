@@ -27,12 +27,12 @@ Fresh Mac: `curl -fsSL https://raw.githubusercontent.com/GappelSolutions/dotfile
 | Host | Flake attr | Notes |
 |------|------------|-------|
 | MacBook | `darwinConfigurations.Christians-MacBook-Pro` | nix-darwin + Homebrew |
-| WSL (Windows laptop) | `nixosConfigurations.wsl` | NixOS-WSL; Windows side via `win-host/` (Rio, komorebi, pwsh, native zellij) |
+| WSL (Windows laptop) | `nixosConfigurations.wsl` | NixOS-WSL; Windows side via `win-host/` (Rex, komorebi, pwsh) |
 | ThinkPad T14 | `nixosConfigurations.cgpp-t14-nix` (`-lite`: no Caelestia) | Hyprland desktop, users `cgpp` + `wife`; `cgpp-t14-recovery` / `cgpp-recovery-iso` for recovery |
 | dev | `nixosConfigurations.dev` | headless server (servers like vm-hitch live in NOVA/Infra, the Watcher box in Watcher_GDM) |
 
 Shared files must work on every host that deploys them. Host-specific bits go in the host module,
-behind a runtime check (e.g. `nix/scripts/zellij-copy`), or in a per-host override that imports a
+behind a runtime check (e.g. `nix/scripts/clip-copy`), or in a per-host override that imports a
 shared base (e.g. Alacritty `base.toml`).
 
 ## Structure
@@ -46,8 +46,8 @@ nix/
 ├── hosts/<host>/             # per-host system + home config (desktop/cgpp-t14 for the T14)
 ├── modules/shared/           # home-manager modules used by several hosts (home-*.nix)
 ├── modules/{darwin,desktop,nixos}/  # platform modules
-├── pkgs/  rust/              # own packages (agent-of-empires, codex, opencode, zellij-welcome, ...)
-├── scripts/                  # check-hosts, update-flake-lock, zellij-copy, browser-scratch, ...
+├── pkgs/  rust/              # own packages (agent-of-empires, codex, opencode, ...)
+├── scripts/                  # check-hosts, update-flake-lock, clip-copy, browser-scratch, ...
 ├── secrets/                  # agenix-encrypted secrets
 └── bootstrap.sh              # fresh machine setup
 
@@ -57,7 +57,6 @@ t3/          # T3 Code settings.json (seeded, not managed) + projects.txt UUID m
 win-host/    # Windows-native configs + sync.sh (copied, not symlinked)
 windows/     # Dockur Windows VM for the T14 (medtronic.md: CareLink setup inside it)
 wife/        # helper script + cheatsheet for the T14 `wife` user
-zellij/      # config.kdl, per-project layouts/, plugins/
 vis/ television/ bat/                                # vis editor + its picker (tv) and preview theme
 nvim/ vim/ alacritty/ yazi/ lazygit/ k9s/   # shared CLI/terminal configs
 aerospace/ jetbrains/ vscode/                        # macOS only
@@ -69,11 +68,11 @@ setup lives on the `stow` branch.
 ## Editor
 
 vis (`nix/modules/shared/home-vis.nix`, patched) is `$EDITOR`/`$VISUAL`, `vi`/`vim`, and the editor
-in lazygit, yazi and zellij on every host but the slim servers (vim). nvim stays installed, not
+in lazygit and yazi on every host but the slim servers (vim). nvim stays installed, not
 default. Windows has no vis build: `%USERPROFILE%\.local\bin\vis.cmd` (cmd, pwsh, lazygit, yazi)
 and `vis` (Git for Windows' sh) run WSL's through `vis-win` (`nix/hosts/wsl/home.nix`), which
 turns Windows paths into WSL ones. `win-host/register-vis.ps1` makes it Explorer's "Open with" and
-default app for text formats (Rio + `vis-open.cmd`); extensions with a picked "Always" app need
+default app for text formats (Rex + `vis-open.ps1`); extensions with a picked "Always" app need
 vis picked there once.
 
 ## Secrets
@@ -82,10 +81,5 @@ agenix with an age master key at `~/.age/master.key` (passphrase-protected backu
 `~/.age/master.key.age`); secrets are decrypted at activation time to `/run/agenix/`.
 
 This repo is public: work config lives only in secrets. `work-zsh` (→ `~/.work.zsh`: OpenShift
-clusters for `ocl`, work zellij sessions) and `lazyops-config`. Edit with
+clusters for `ocl`, `kbao`) and `lazyops-config`. Edit with
 `cd nix/secrets && agenix -i ~/.age/master.key -e <name>.age`.
-
-## Zellij Layouts
-
-One layout per project in `zellij/.config/zellij/layouts/<project>.kdl` (+ `.swap.kdl`). Tabs are
-named by number key: `1-aoe` (agents), `2-vis`, `3-tools`, then empty `4`–`0`.

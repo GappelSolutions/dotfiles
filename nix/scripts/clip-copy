@@ -1,9 +1,6 @@
 #!/bin/sh
-# Clipboard sink for zellij's `copy_command`.
-#
-# zellij/config.kdl is shared by every host (macOS, NixOS desktop, WSL,
-# headless NixOS), and copy_command takes one fixed command, so the
-# host-specific choice happens here at runtime instead.
+# Copy stdin to the clipboard of whatever host this runs on (macOS, NixOS
+# desktop, WSL, headless NixOS); exits 1 where there is none. Used by twofa.
 
 is_wsl() {
   [ -n "${WSL_DISTRO_NAME:-}" ] || [ -e /proc/sys/fs/binfmt_misc/WSLInterop ]
@@ -33,6 +30,6 @@ if [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then
 fi
 
 # Headless host (dev, Infra-managed servers over ssh): nothing local to copy into.
-# Drain stdin so zellij doesn't block on a full pipe.
+# Drain stdin so the writer doesn't block on a full pipe.
 cat >/dev/null
 exit 1

@@ -37,7 +37,7 @@
  	Cell *cell = tui->cells;
 -	/* reposition cursor, erase screen, reset attributes */
 -	buffer_append0(buf, "\x1b[H" "\x1b[J" "\x1b[0m");
-+	/* one synchronized update (DEC mode 2026), so neither the terminal nor zellij shows the
++	/* one synchronized update (DEC mode 2026), so neither the terminal nor a multiplexer shows the
 +	 * erased screen; reposition cursor, erase screen, reset attributes */
 +	buffer_append0(buf, "\x1b[?2026h" "\x1b[?25l" "\x1b[H" "\x1b[J" "\x1b[0m");
  	for (int y = 0; y < h; y++) {
@@ -47,7 +47,7 @@
  			cell++;
  		}
  	}
-+	/* the terminal's cursor on vis' primary one, as nvim's: so a terminal's cursor trail (Rio's)
++	/* the terminal's cursor on vis' primary one, as nvim's: so a terminal's cursor trail (Rex's)
 +	 * follows it, steady block, insert bar, replace underline */
 +	if (tui->cursor_y >= 0) {
 +		enum VisMode mode = vis_mode_get(tui->vis);
@@ -67,7 +67,7 @@
 + * and from the alternate screen itself would otherwise leave vis drawing on the normal one.
 + * Both switches are synchronized updates, so the normal screen doesn't flash in between: the
 + * program's first synchronized frame ends the first (lazygit, yazi and tv have them); for one
-+ * without (less, scooter) a timer does, as zellij would hold the screen for good, set past
++ * without (less, scooter) a timer does, as a multiplexer would hold the screen for good, set past
 + * lazygit's ~330 ms startup. vis' next frame ends the second */
 +static bool screen_handed_over;
 +

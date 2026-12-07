@@ -4,18 +4,12 @@
 #         hosts: stored LF in the repo, CRs stripped on pull.
 # dir     like file, for every file in the directory. Never deletes; skips
 #         Windows-only files git ignores (.git/info/exclude works too).
-# render  push generates the Windows file from the shared one (see
-#         render_zellij in sync.sh); pull only reports drift.
 # seed    app-owned state (T3 Code rewrites these itself). Push only
 #         installs when absent; pull always captures the live copy.
 
-# Rio
-file    win-host/AppData/Local/rio/config.toml              AppData/Local/rio/config.toml
-file    win-host/AppData/Local/rio/entry.cmd                AppData/Local/rio/entry.cmd
-
-# Zellij (native Windows build reads %APPDATA%\Zellij\config)
-render  zellij/.config/zellij/config.kdl                    AppData/Roaming/Zellij/config/config.kdl
-dir     zellij/.config/zellij/layouts                       AppData/Roaming/Zellij/config/layouts
+# Rex: client look (config.ini) + server keys (init.lua)
+file    win-host/AppData/Local/Superlogical/Rex/config.ini  AppData/Local/Superlogical/Rex/config.ini
+file    win-host/AppData/Roaming/rex/init.lua               AppData/Roaming/rex/init.lua
 
 # Shared with unix
 file    yazi/.config/yazi/yazi.toml                         AppData/Roaming/yazi/config/yazi.toml
@@ -31,9 +25,10 @@ file    win-host/AppData/Roaming/yazi/config/keymap.toml    AppData/Roaming/yazi
 dir     win-host/AppData/Roaming/yazi/config/plugins/fidx.yazi  AppData/Roaming/yazi/config/plugins/fidx.yazi
 dir     win-host/AppData/Roaming/yazi/config/plugins/netcd.yazi  AppData/Roaming/yazi/config/plugins/netcd.yazi
 file    win-host/AppData/Local/fidx/fidx.ps1                AppData/Local/fidx/fidx.ps1
-# yazi as a full-width tile (top third) for Win+E and Raycast; as the picker for any app's
+# yazi maximized in its own Rex instance for Win+E and Raycast; as the picker for any app's
 # Open/Save dialog (alt+e in whkdrc); Y / ctrl+v in yazi for the Windows clipboard
 file    win-host/.local/bin/yazi-wide.ps1                   .local/bin/yazi-wide.ps1
+file    win-host/.local/bin/rex-solo.ps1                    .local/bin/rex-solo.ps1
 file    win-host/.local/bin/yazi-pick.ps1                   .local/bin/yazi-pick.ps1
 file    win-host/.local/bin/win-clip.ps1                    .local/bin/win-clip.ps1
 dir     win-host/AppData/Roaming/yazi/config/plugins/winclip.yazi  AppData/Roaming/yazi/config/plugins/winclip.yazi
@@ -67,11 +62,11 @@ file    win-host/AppData/Local/keepalive/keepalive.ps1      AppData/Local/keepal
 dir     win-host/AppData/Roaming/Raycast/Scripts            AppData/Roaming/Raycast/Scripts
 
 # vis runs in WSL (vis-win in nix/hosts/wsl/home.nix): vis.cmd for cmd, pwsh and what they start,
-# vis for Git for Windows' sh, vis-open.cmd for Explorer (win-host/register-vis.ps1). .local\bin
+# vis for Git for Windows' sh, vis-open.ps1 for Explorer (win-host/register-vis.ps1). .local\bin
 # is on the user PATH.
 file    win-host/.local/bin/vis.cmd                         .local/bin/vis.cmd
 file    win-host/.local/bin/vis                             .local/bin/vis
-file    win-host/.local/bin/vis-open.cmd                    .local/bin/vis-open.cmd
+file    win-host/.local/bin/vis-open.ps1                    .local/bin/vis-open.ps1
 
 # Shell
 file    win-host/Documents/PowerShell/profile.ps1           Documents/PowerShell/profile.ps1

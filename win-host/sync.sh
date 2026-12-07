@@ -9,7 +9,7 @@
 #                               backed up to %USERPROFILE%\.dotfiles-sync-backup\
 #
 # Why copies and not symlinks: Windows apps cannot follow WSL symlinks, and
-# \\wsl$\ paths are slow and flaky for things like Rio and komorebi.
+# \\wsl$\ paths are slow and flaky for things like Rex and komorebi.
 #
 # WIN_HOME overrides the Windows profile path (default: %USERPROFILE%).
 set -euo pipefail
@@ -35,33 +35,6 @@ fi
 
 backup_root="$home/.dotfiles-sync-backup/$(date +%Y%m%d-%H%M%S)"
 
-# The native Windows zellij can't use the shared config verbatim: no bash to
-# run the tab-naming bind (bash.exe is the WSL launcher and would talk to the
-# WSL zellij server), a different clipboard, and pwsh as the shell. zellij has
-# no includes, so derive the Windows file from the shared one. Every rule must
-# match exactly once -- if the shared config changes shape, this fails loudly
-# instead of silently shipping a half-converted file.
-render_zellij() {
-  perl -e '
-    local $/; my $s = <STDIN>;
-    my @rules = (
-      [ qr{^copy_command "zellij-copy"[^\n]*$}m, q{copy_command "win32yank.exe -i --crlf"} ],
-      [ qr{^// default_shell "fish"$}m,          q{default_shell "pwsh.exe"} ],
-      [ qr{^// default_layout "compact"$}m,      q{default_layout "compact"} ],
-      [ qr{bind "n" \{\n\s*Run "bash" "-c" "N=\$\(zellij action query-tab-names[^\n]*\n(?:[^\n]*\n)*?\s*SwitchToMode "locked"\n\s*\}},
-        q{bind "n" { NewTab; SwitchToMode "locked"; }} ],
-    );
-    for my $i (0 .. $#rules) {
-      my ($re, $to) = @{ $rules[$i] };
-      my $n = () = $s =~ /$re/g;
-      die "render_zellij: rule $i matched $n times, expected 1 -- zellij/.config/zellij/config.kdl changed shape, update win-host/sync.sh\n"
-        unless $n == 1;
-      $s =~ s/$re/$to/;
-    }
-    print $s;
-  ' < "$1"
-}
-
 is_shared() { case "$1" in win-host/*) return 1 ;; *) return 0 ;; esac; }
 
 # One "mode repo-path windows-path" line per concrete file; dir entries are
@@ -83,12 +56,7 @@ entries() {
 
 # What the Windows side should contain, on stdout.
 wanted() {
-  local mode="$1" rp="$2"
-  if [ "$mode" = render ]; then
-    render_zellij "$repo/$rp"
-  else
-    cat "$repo/$rp"
-  fi
+  cat "$repo/$2"
 }
 
 # Shared files are compared ignoring CRs: Windows tools may have rewritten
@@ -148,8 +116,8 @@ while read -r mode rp wp; do
   have_repo=0; have_win=0
   [ -e "$repo/$rp" ] && have_repo=1
   [ -e "$home/$wp" ] && have_win=1
-  # Windows-only files git ignores stay out of the repo: work layouts listed in the untracked
-  # .git/info/exclude, as this repo is public
+  # Windows-only files git ignores stay out of the repo (.gitignore or the untracked
+  # .git/info/exclude, as this repo is public)
   [ $have_repo = 0 ] && git -C "$repo" check-ignore -q "$rp" && continue
 
   if [ $have_repo = 1 ] && [ $have_win = 1 ] && same "$mode" "$rp" "$wp"; then
@@ -170,14 +138,8 @@ while read -r mode rp wp; do
       ;;
     pull)
       [ $have_win = 1 ] || continue
-      if [ "$mode" = render ]; then
-        echo "drift   $wp was edited on Windows -- port the change into $rp by hand:"
-        diff -u --label "rendered:$rp" --label "windows:$wp" \
-          <(wanted "$mode" "$rp" | tr -d '\r') <(tr -d '\r' < "$home/$wp") || true
-      else
-        get_windows "$rp" "$wp"
-        echo "pulled  $rp"
-      fi
+      get_windows "$rp" "$wp"
+      echo "pulled  $rp"
       changed=1
       ;;
     push)

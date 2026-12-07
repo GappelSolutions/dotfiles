@@ -95,10 +95,10 @@ Known gaps to clean up after the login/welcome work:
 
 - Darwin does not yet reuse the shared CLI module. It intentionally has its own
   packages, shell, and program modules, but there is duplicated Git, direnv,
-  fzf, bat, package, prompt, and Zellij logic that should be reconciled.
+  fzf, bat, package, and prompt logic that should be reconciled.
 - Shared CLI is now split into session, packages, program config, Bash, and Zsh
   modules. The next refinement is to split `home-zsh.nix` into aliases, prompt,
-  navigation helpers, and Zellij helpers after the welcome flow is stable.
+  and navigation helpers after the welcome flow is stable.
 - `modules/desktop/home-caelestia.nix` contains a large inline color scheme.
   Move theme data to a data file or dedicated theme module if it grows further.
 - `modules/desktop/home-hyprland.nix` is the largest desktop behavior module.

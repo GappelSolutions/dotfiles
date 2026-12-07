@@ -115,7 +115,6 @@ FORMULAE=(
     lazydocker
 
     # Multiplexers
-    zellij
     tmux
 
     # Development
@@ -249,7 +248,6 @@ STOW_PACKAGES=(
     alacritty
     lazygit
     yazi
-    zellij
     aerospace
     vscode
     vim

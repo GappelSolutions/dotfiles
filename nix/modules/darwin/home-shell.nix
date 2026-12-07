@@ -2,7 +2,6 @@
 
 {
   home.sessionVariables = {
-    ZELLIJ_SOCKET_DIR = "/tmp/zellij";
     DOTNET_ROOT = "/usr/local/share/dotnet";
     BUN_INSTALL = "${config.home.homeDirectory}/.bun";
   };
@@ -56,7 +55,6 @@
 
       ai = "codex --dangerously-bypass-approvals-and-sandbox";
       sz = "source ~/.zshrc";
-      zr = "zellij run -i --";
       vi = "vis";
       vim = "vis";
 
@@ -66,7 +64,7 @@
       sc = "~/bin/macos-screensaver";
       rb = "sudo HOME=/var/root /nix/var/nix/profiles/default/bin/nix run nix-darwin -- switch --option warn-dirty false --flake ~/dev/misc/dotfiles/nix 2>&1 | grep --line-buffered -v \"builtins.toFile\"";
       dsh = "ssh dev";
-      dev = "ssh -t dev 'cd /home/cgpp/dev && zellij attach welcome || zellij --session welcome --new-session-with-layout welcome-custom'";
+      dev = "ssh -t dev 'cd /home/cgpp/dev && exec $SHELL -l'";
       dev-files = "open smb://dev/dev";
       ydev = "ssh -t dev 'cd /home/cgpp/dev && yazi'";
     };
@@ -157,28 +155,6 @@
         export EDITOR="vis"
       fi
 
-      # --- Zellij session helpers ---
-      # $2: the layout as a KDL string instead of layouts/$1.kdl (~/.work.zsh's)
-      _zj() {
-        local layout="$1"
-        local existing=$(zellij list-sessions 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep "^$layout-" | grep -v "EXITED" | awk '{print $1}' | head -1)
-        if [[ -n "$existing" ]]; then
-          zellij action switch-session "$existing"
-        elif [[ -n $2 ]]; then
-          zellij action switch-session "$layout-$(date +%Y%m%d-%H%M%S)" --layout-string "$2"
-        else
-          zellij action switch-session "$layout-$(date +%Y%m%d-%H%M%S)" -l "$layout"
-        fi
-      }
-      zex() { _zj elixir; }
-      zgs() { _zj gappel-solutions; }
-      zdc() { _zj decon; }
-      zco() { _zj colony; }
-
-      zel() {
-        zellij attach welcome || zellij --session welcome --new-session-with-layout welcome-custom
-      }
-
       function y() {
         local tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
         yazi "$@" --cwd-file="$tmp"
@@ -188,7 +164,7 @@
         rm -f -- "$tmp"
       }
 
-      # Work config kept out of this public repo (work zellij sessions): agenix secret work-zsh
+      # Work config kept out of this public repo: agenix secret work-zsh
       [[ -r ~/.work.zsh ]] && source ~/.work.zsh
 
       clear
