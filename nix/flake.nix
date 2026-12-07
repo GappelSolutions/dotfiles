@@ -48,7 +48,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Rex server for dev (hosts/dev/rex.nix). Preview: the channel the Windows Rex app is on.
+    # Linux Rex client for `rex -S` from WSL (hosts/wsl/rex.nix). Preview: the Windows app's channel.
     rex = {
       url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";

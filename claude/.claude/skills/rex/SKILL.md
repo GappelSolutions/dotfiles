@@ -19,7 +19,7 @@ commands to the Windows Rex app; terminals it opens run in WSL (`wsl.exe --cd $P
 
 ```sh
 # open: new tab in session wsl, not focused, stays after exit; keep the block ID
-b=$(rex run --focus=false --keep-open --label 'pf gdm-core' --json -- 'oc --context gdm-dev -n cga port-forward svc/gdm-core 8080:80' | jq -r '.block_ids[0]')
+b=$(rex run --focus=false --keep-open --label 'pf api' --json -- 'kubectl -n demo port-forward svc/api 8080:80' | jq -r '.block_ids[0]')
 # beside the user's pane only when asked: rex split -b <their block> --focus=false --json -- CMD
 rex capture -b "$b" --trim | tail -n 40                # read
 timeout 60 sh -c "until rex capture -b $b | grep -q 'Forwarding from'; do sleep 1; done"   # ready
@@ -38,18 +38,22 @@ rex block close -s wsl "$b"                             # close
 
 ## Remote (`-S`)
 
-`rex -S <host>` talks to a Linux Rex server over ssh; commands run there unchanged, sessions keep
-running when the connection or VPN drops.
+`rex -S ssh://<user>@<host>` talks to the Rex server on a Linux host over ssh; commands run there
+unchanged, sessions keep running when the connection or VPN drops. On WSL this uses the Linux
+client (WSL's ssh, keys and known_hosts), not the Windows app: give the full `ssh://` URL, not a
+`rex hosts` name (those are the Windows app's).
 
 ```sh
-rex hosts add dev ssh://cgpp@dev        # once; rex hosts list
-rex -S dev new deploy -- 'sudo nixos-rebuild switch --flake ~/dotfiles/nix#dev'
-rex -S dev capture -s deploy --trim | tail -n 40
-rex -S dev wait -s deploy --for 30m     # or poll capture
-rex -S dev kill deploy                  # only sessions you made
+h=ssh://<user>@<host>
+rex -S "$h" new deploy -- sh -c 'make build 2>&1 | tee build.log'   # session "deploy"
+rex -S "$h" capture -s deploy --trim | tail -n 40
+rex -S "$h" wait deploy --for 30m       # exit status; or poll capture
+rex -S "$h" kill deploy                 # only sessions you made
 ```
 
-Hosts with a Rex server: `dev` (`nix/hosts/dev/rex.nix`). Others: no `rex` there, use ssh.
+Hosts with a Rex server for every admin: the NOVA/Infra machines (its `modules/rex`, once deployed).
+Remote `-- CMD`: one arg is a program name, not a shell line: words, or `sh -c '…'`.
+`rex -S` says "rex was not found on …": no Rex there, use ssh.
 
 ## Never
 
