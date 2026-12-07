@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# `rex` on WSL. The Rex server and CLI are Windows programs (the Rex app's rex.com), so this
+# passes every command through to rex.com, with these changes for terminals it opens locally
+# (run, split, new, window new; not with -S, a remote server runs commands itself):
+#   -- CMD...           runs in WSL: wsl.exe --cd DIR -e $SHELL -lc CMD. One argument is a shell
+#                       string (pipes etc.), several are quoted word by word.
+#   no -- CMD           a login shell in DIR (the app's default would start in ~)
+#   -c/--cwd DIR        DIR, a WSL path; default the current directory
+#   --env NAME[=VALUE]  exported inside the command (visible in the saved command: no secrets)
+#   --interactive       $SHELL -lic, reads ~/.zshrc
+#   --shell ...         given: everything passes through unchanged
+#   no -s/-b            run, split and window new get -s $REX_AGENT_SESSION (default wsl): with
+#                       several sessions Rex refuses to guess
+# rex open FILE: an existing WSL path becomes a Windows one. REX_COM: path to rex.com.
+set -euo pipefail
+
+com=${REX_COM:-}
+if [[ -z $com ]]; then
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/rex-com
+  [[ -r $cache ]] && com=$(<"$cache")
+  if [[ -z $com || ! -f $com ]]; then
+    # cmd.exe refuses a UNC working directory (the WSL home).
+    win_home=$(cd /mnt/c && /sbin/wslpath -u "$(/mnt/c/Windows/System32/cmd.exe /c 'echo %USERPROFILE%' | tr -d '\r')")
+    com=$win_home/AppData/Local/Superlogical/Rex/rex.com
+    [[ -f $com ]] || { echo "rex: no Rex app at $com" >&2; exit 127; }
+    mkdir -p "${cache%/*}"
+    printf '%s\n' "$com" >"$cache"
+  fi
+fi
+
+# Global options before the command; remote: anything with -S/--server.
+globals=() remote=0
+while (($#)); do
+  case $1 in
+    -S | --server) remote=1; globals+=("$1" "$2"); shift 2 ;;
+    --server=* | -S?*) remote=1; globals+=("$1"); shift ;;
+    -C | --client | --timeout | --color) globals+=("$1" "$2"); shift 2 ;;
+    -*) globals+=("$1"); shift ;;
+    *) break ;;
+  esac
+done
+((remote)) && exec "$com" "${globals[@]}" "$@"
+
+sub=${1:-}
+case $sub in
+  run | split | new) shift ;;
+  window) [[ ${2:-} == new ]] || exec "$com" "${globals[@]}" "$@"; sub="window new"; shift 2 ;;
+  open)
+    shift
+    args=()
+    for a; do
+      [[ -e $a ]] && a=$(/sbin/wslpath -w "$a")
+      args+=("$a")
+    done
+    exec "$com" "${globals[@]}" open "${args[@]}"
+    ;;
+  *) exec "$com" "${globals[@]}" "$@" ;;
+esac
+
+for a; do
+  [[ $a == -- ]] && break
+  # shellcheck disable=SC2086 # $sub is one or two words on purpose
+  [[ $a == --shell || $a == --shell=* ]] && exec "$com" "${globals[@]}" $sub "$@"
+done
+
+sh=${SHELL:-/run/current-system/sw/bin/zsh}
+opts=() cwd=$PWD exports="" flags=-lc targeted=0 cmd=()
+while (($#)); do
+  case $1 in
+    --) shift; cmd=("$@"); break ;;
+    -c | --cwd) cwd=$2; shift 2 ;;
+    --cwd=*) cwd=${1#--cwd=}; shift ;;
+    --env | --env=*)
+      if [[ $1 == --env ]]; then e=$2; shift 2; else e=${1#--env=}; shift; fi
+      [[ $e == *=* ]] || e="$e=${!e-}"
+      exports+="export ${e%%=*}=$(printf %q "${e#*=}"); "
+      ;;
+    --interactive) flags=-lic; shift ;;
+    -s | --session | -b | --block) targeted=1; opts+=("$1" "$2"); shift 2 ;;
+    --session=* | --block=* | -s?* | -b?*) targeted=1; opts+=("$1"); shift ;;
+    # Rex's options that take a value
+    --split | --ratio | -w | --window | --label) opts+=("$1" "$2"); shift 2 ;;
+    *) opts+=("$1"); shift ;;
+  esac
+done
+
+if ((${#cmd[@]} == 0)); then
+  line="exec $(printf %q "$sh") -l"
+  flags=-lc
+elif ((${#cmd[@]} == 1)); then
+  line=${cmd[0]}
+else
+  line=$(printf '%q ' "${cmd[@]}")
+fi
+cwd=$(realpath -m -- "$cwd")
+[[ $sub == new ]] || ((targeted)) || opts+=(-s "${REX_AGENT_SESSION:-wsl}")
+
+# shellcheck disable=SC2086 # $sub is one or two words on purpose
+exec "$com" "${globals[@]}" $sub "${opts[@]}" --shell=none -- \
+  wsl.exe --cd "$cwd" -e "$sh" "$flags" "$exports$line"

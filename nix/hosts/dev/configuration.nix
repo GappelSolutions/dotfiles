@@ -4,6 +4,7 @@
   imports = [
     ../../modules/nixos/server-base.nix
     ./hardware-configuration.nix
+    ./rex.nix
   ];
 
   networking.hostName = "dev";

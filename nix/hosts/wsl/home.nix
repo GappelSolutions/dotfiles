@@ -6,6 +6,7 @@
     ./p-backup.nix
     ./hitch-reaper.nix
     ./hitch-graph.nix
+    ./rex.nix
   ];
 
   # Hand git credentials to the Windows GCM, which keeps them in Windows
