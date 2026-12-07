@@ -45,15 +45,17 @@ client (WSL's ssh, keys and known_hosts), not the Windows app: give the full `ss
 
 ```sh
 h=ssh://<user>@<host>
-rex -S "$h" new deploy -- sh -c 'make build 2>&1 | tee build.log'   # session "deploy"
+b=$(rex -S "$h" new deploy --json -- sh -c 'make build 2>&1 | tee build.log' |
+  jq -r '.initial_windows[0].block_ids[0]')   # session "deploy", its terminal block
 rex -S "$h" capture -s deploy --trim | tail -n 40
-rex -S "$h" wait deploy --for 30m       # exit status; or poll capture
-rex -S "$h" kill deploy                 # only sessions you made
+rex -S "$h" wait "$b" --for 30m         # the command's exit status
+rex -S "$h" kill deploy                 # only sessions you made: they outlive their command
 ```
 
-Hosts with a Rex server for every admin: the NOVA/Infra machines (its `modules/rex`, once deployed).
+Hosts with a Rex server for every admin: the NOVA/Infra machines (its `modules/rex`).
 Remote `-- CMD`: one arg is a program name, not a shell line: words, or `sh -c '…'`.
 `rex -S` says "rex was not found on …": no Rex there, use ssh.
+`wait <session>` never returns: a session stays (empty) after its command exits. Wait on the block.
 
 ## Never
 
