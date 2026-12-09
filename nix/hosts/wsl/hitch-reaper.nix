@@ -17,6 +17,8 @@ in
     };
     Service = {
       Type = "oneshot";
+      # Above the 2 h an after-merge session may take; a run hung anywhere else ends here.
+      TimeoutStartSec = "150min";
       ExecStart = "${hitch-reaper}/bin/hitch-reaper";
     };
   };

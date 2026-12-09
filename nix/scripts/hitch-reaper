@@ -37,6 +37,11 @@ log() {
   ((dry)) || echo "$(date -u +%FT%TZ) $*" >>"$state/reaper.log"
 }
 
+# A hung connection must not block the timer: every call to Azure DevOps or the
+# cluster gets a deadline (the reaper once sat 4 h on a reset az call).
+az() { timeout 90 az "$@"; }
+oc() { timeout 60 oc "$@"; }
+
 now=$(date +%s)
 age() { echo $((now - $(date -d "$1" +%s))); }
 
