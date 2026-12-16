@@ -1,6 +1,6 @@
 ---
 name: hitch-clerk
-description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each), blocking links and PRs, states, and when a Task is ready. Load it before writing anything to Azure DevOps (work items, PRs, annotations, PR comments), inside or outside the hitch skills. /hitch-clerk publishes the user's own branch as a hitch PR.
+description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each, or one commit of a feature PR), blocking links and PRs, states, and when a Task is ready. Load it before writing anything to Azure DevOps (work items, PRs, annotations, PR comments), inside or outside the hitch skills. /hitch-clerk publishes the user's own branch as a hitch PR.
 argument-hint: "[task-id | story-id] [branch]"
 ---
 
@@ -19,9 +19,10 @@ project=$(az devops configure -l | sed -n 's/^project = //p')
 
 - **Feature**: the PO's. Context only: hitch reads it and never writes to it, not even its state.
 - **User Story**: the unit that gets grilled. Its description keeps the original text and gets a `## Design` section appended. Its parent is a Feature, if there is one. A new Story only if the PO could ship or drop it on its own (another role or benefit). It gets its own Design, with no refs to another Story's.
-- **Task** = one slice = one PR. Its parent is the Story. It carries no decisions: the Design lives on the Story, once.
+- **Task** = one slice = one PR, or one commit on a feature branch (tower's Feature mode). Its parent is the Story. It carries no decisions: the Design lives on the Story, once.
 - **Blocking**: if Task B is blocked by A, B gets a `Predecessor` link to A.
 - **PR**: links to its Task and its Story (`az repos pr create --work-items <task-id> <story-id>`), never to a Feature. Tower completes it with `--transition-work-items false`, so a merge never closes the Story.
+- **Feature PR** (tower's Feature mode): one PR from the feature branch, linked to every Story and Task it carries, never to the Feature. Title `#<feature-id>: <feature title>`. Description: the overview below for the whole Feature, then **Changes** grouped per Task (`#<task-id> <title>`, one line each). Annotations as for any PR, over all its commits.
 - Area: copy it from the parent or siblings.
 - Iteration: every item hitch creates goes into the current sprint of the team owning its area (`az boards iteration team list --team <team> --timeframe current`), never the backlog, unless the user names another sprint. No current sprint: ask.
 - Tags: one component tag, reused from the siblings. Never invent one.
@@ -222,6 +223,17 @@ curl -s -u ":$AZURE_DEVOPS_EXT_PAT" -H 'Content-Type: application/octet-stream' 
 az repos pr update --id <pr> --description "$(cat pr.md)"             # keep it true after every push
 az repos pr update --id <pr> --draft false                            # publish
 az repos pr update --id <pr> --status completed --squash false --delete-source-branch <bool> --transition-work-items false   # merge commit, never squash
+```
+
+### Approval
+
+A PR completes only with its policies met, never with `--bypass-policy`. The user may approve their own PRs (branch policy allows it). By default, wait for a reviewer's approval. Only the user's word for that PR changes this:
+- "self approve": vote approve as the user, then complete once the gate is READY.
+- "wait for <name>": add them as reviewers and wait for their vote.
+
+```bash
+az repos pr set-vote --id <pr> --vote approve                          # self approve: the PAT is the user's
+az repos pr reviewer add --id <pr> --reviewers <email> [--required]    # wait for <name>
 ```
 
 Threads, via REST. The base is the PR's own repository URL: its repo may sit in another project.

@@ -53,7 +53,8 @@ Commit messages and PR descriptions: what and why, no bloat, never how you got t
 ## Never
 
 On shared environments (dev cluster, shared branches, storage, prod):
-- Merge into a shared branch while its pipeline is red. Stack a fix branch so the merge is green. Bypassing policies on merge is allowed.
+- Merge into a shared branch while its pipeline is red. Stack a fix branch so the merge is green.
+- Complete a PR by bypassing its policies (`--bypass-policy`), whatever the reason.
 - Force-push without `--force-with-lease=<branch>:<sha>`.
 - Touch a prod database.
 - Bulk-write to shared storage without checking the pool's real free space first.

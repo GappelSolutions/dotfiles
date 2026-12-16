@@ -1,7 +1,7 @@
 ---
 name: hitch-tower
-description: Execute the Tasks hitch-duck sliced, one PR each. Per Task a readiness gate, implementation in its own worktree, dev validation and an annotated draft PR for your feedback, reviewed per batch at a depth sized to its risk; merges once the target branch's policies pass with no comment unaddressed, then starts the next batch until its Stories are done. Start it only when the user asks for it.
-argument-hint: "<story-id... | task-id... | ghost>"
+description: Execute the Tasks hitch-duck sliced, one PR each, or for a bigger Feature one feature branch and one PR with a commit per Task. Per Task a readiness gate, implementation in its own worktree, dev validation and an annotated draft PR for your feedback, reviewed per batch at a depth sized to its risk; merges once the target branch's policies pass with no comment unaddressed, then starts the next batch until its Stories are done. Start it only when the user asks for it.
+argument-hint: "<feature-id | story-id... | task-id... | ghost> [feature]"
 ---
 
 # hitch-tower
@@ -42,11 +42,24 @@ Mechanics are short-lived: a subagent's cache expires after 5 idle minutes, and 
 
 1. Load the `hitch-clerk` skill.
 2. Resolve the input into Tasks:
-   - Story IDs: their child Tasks that aren't `Closed` or `Removed`. Several Stories share one Loop.
+   - Feature ID: its child Stories' Tasks, as for Story IDs. Always **Feature mode**.
+   - Story IDs: their child Tasks that aren't `Closed` or `Removed`. Several Stories share one Loop. **Feature mode** when they share a parent Feature and have 4+ open Tasks between them, or the input ends in `feature`.
    - Task IDs: those.
    - `ghost`: the brief from this session's `/hitch-duck ghost`, one Task with no ID. No bouncer, no Azure states, links or Plan. Branch: the naming rule without the ID.
 3. Rebuild the state from Azure and git, per Task: its PR and PR status, whether its worktree exists, which dev namespace it leases (step 5); its `refs/hitch/<task-id>/{base,reviewed}` (steps 4, 10); its after-merge record `~/.local/state/hitch/after-merge/<task-id>` (step 11): show its `RESULT` line. Never keep a state file. A later session resumes the same way.
-4. Show `| Task | state | PR | blocked by |`, then enter the loop where each Task stands.
+4. Show `| Task | state | PR | blocked by |` (and the mode), then enter the loop where each Task stands.
+
+## Feature mode
+
+Many small PRs merged into `<default>` one after another disturb everyone on it. A bigger Feature lands as one: one feature branch, one PR, one dev namespace, which is also the one place the PM tries the whole Feature. The Loop runs as below; these rules replace its steps where they differ.
+
+- **Feature branch**: `<initials>_F<feature-id>_<Feature_Title_Words>` (no Feature: the first Story's ID with `S`), from `origin/<default>`, in its own worktree `~/.local/state/hitch/wt/<repo>/F<feature-id>`. It holds one commit per Task, `#<task-id>: <task title>`, in Predecessor order. Started at the first Task's landing; an existing one (Start, step 3) is reused.
+- **Task worktrees** (step 2) start from the feature branch's tip, not `origin/<default>`. Their branches stay local: never pushed, no Task PR.
+- **Land** a Task once step 4's Fix list is in and its checks pass: a `hitch-gofer` squashes it into one commit, rebases it onto the feature branch, fast-forwards the feature branch and pushes it. One Task at a time. A later fix to a landed Task goes into its commit: `git commit --fixup <its commit>`, then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/<default>` on the feature branch. Never a loose fix commit.
+- **Dev** (step 5): one lease for the whole Feature, `--from-literal=task=<first story-id>`, held until the feature PR merges. Never a second namespace for it, never one per Task. Deploy the feature branch after each landing; the landed Tasks' dev checks run there.
+- **PR** (step 6): one draft from the feature branch, opened at the first landing, linked to every Story and Task as they join (`hitch-clerk` § PR, Feature PR). Abandon earlier Task PRs of the Feature with a comment naming it, then delete their branches. It stays draft until every Task has landed, or the user says `publish`. Description, annotations and the map (step 7) cover the whole branch and are refreshed after every landing.
+- **Rebase** onto `origin/<default>` once a day (the tip's committer date isn't today and `<default>` has moved) and right before completing: a `hitch-gofer` rebases and runs the checks; a conflict: a fresh mechanic. Then step 4's Reruns per Task commit, `git push --force-with-lease=<branch>:<old sha>`. This replaces step 10's "rebase only for…" rule.
+- **Merge** (step 11) as one PR. After merge: claim every Task's record (`… PR <pr>`) before the clerk's After merge, which runs once for the PR; pass closes all its Tasks and Stories, releases the lease and removes the feature and Task worktrees.
 
 ## Loop
 
@@ -78,7 +91,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
    - After it: `git update-ref refs/hitch/<task-id>/base <base>` and `refs/hitch/<task-id>/reviewed HEAD`. Local only, never pushed.
    - The **Fix** list per Task goes to a fresh mechanic for that Task. The **Open** items go to the user in step 7.
    - **Reruns**: a later change (fixes, feedback, a rebase) is never reviewed in full again. Only the new part: `refs/hitch/<task-id>/reviewed..HEAD`. After a rebase, only what `git range-diff <old-base>..<reviewed> <new-base>..HEAD` marks changed, plus conflict resolutions (`git show --remerge-diff <merge>`). Tier `none`, unless the new part alone hits a `full` trigger (then `full`) or exceeds ~100 changed lines (then `one`). Applied Fix lists: `none`, the checks cover them. Move both refs.
-5. **Dev**: each Task gets its own dev namespace, so Tasks deploy in parallel.
+5. **Dev**: each Task gets its own dev namespace, so Tasks deploy in parallel (Feature mode: one for the Feature).
    - Pool: your dev namespace `<ns>` on the dev cluster, plus its numbered siblings (`<ns>2`, `<ns>3`, …), each with its own DB, broker vhost and NodePorts. No siblings: `<ns>` alone, one Task at a time.
    - Lease: a namespace without a `hitch-lease` ConfigMap is free, and `<ns>` goes first. Take it with `oc create configmap hitch-lease -n <ns> --from-literal=task=<task-id>`. The lease lives in the cluster, so a later session finds it (Start, step 3). None free: the Task waits.
    - Idle namespaces are scaled to 0, each deployment keeping its count in the annotation `hitch/idle-replicas`. Right after taking the lease, before any deploy, restore them: `oc get deploy -n <ns> -o jsonpath='{range .items[?(@.metadata.annotations.hitch/idle-replicas)]}{.metadata.name} {.metadata.annotations.hitch/idle-replicas}{"\n"}{end}' | while read -r d r; do oc scale deploy/$d -n <ns> --replicas=$r && oc annotate deploy/$d -n <ns> hitch/idle-replicas-; done`
@@ -112,6 +125,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
     - Then `hitch-pr gate <pr>`:
       - READY (the target branch's blocking policies pass, approvals and builds included, no negative vote, no unaddressed thread, no conflicts): complete the PR as in `hitch-clerk`. The user's approval of the workflow covers this. No need to ask.
       - BLOCKED: show the blockers unless they're only "no approval yet", and keep waiting.
+      - Only the approval missing: wait for it, as in `hitch-clerk` § Approval. Never bypass.
     - `completed`: claim it first, `mkdir -p ~/.local/state/hitch/after-merge && echo "tower $(date -u +%FT%TZ) PR <pr>" > ~/.local/state/hitch/after-merge/<task-id>`. A record already there: another session or `hitch-reaper` ran it, so show its `RESULT` and don't run it again. Then **After merge** as in `hitch-clerk`, and append `RESULT: pass` or `RESULT: fail <why>` to the record. Pass: close the Task, release the dev namespace, `git worktree remove <path>`, `git branch -d <branch>` (never force), `git update-ref -d` both `refs/hitch/<task-id>/*`. Recompute the frontier and go to step 1.
     - `CONFLICTS` or `builds=red:<pipelines>` in the status: a fresh mechanic (rebase, or the failed pipeline's log), then push. `expired:<pipelines>`: re-queue them (`az repos pr policy queue`). A push isn't done until its builds are green.
     - Restart the wait with the PRs still open.

@@ -13,8 +13,10 @@
       hitch-focus map: refresh against the worktree. Without: base origin/HEAD, one block
       per file in layer order.
   hitch-map check <map>       coverage and anchors, as build checks them.
-  hitch-map html <map>        the slices as cards for T3's chat (html_render), next to the map;
-      prints its path. Steps link into T3's PR panel at their line.
+  hitch-map html [--page] <map>  the slices as cards for T3's chat (html_render), next to the map;
+      prints its path. Steps link into T3's PR panel at their line. --page: a standalone
+      page with its own light and dark theme (map.page.html), whose steps open the PR's
+      diff in Azure, in the same tab.
   hitch-map flow <map>        the slices as flow trees in one buffer (vis <Space>m), plus
       map.at: the slice and pinned path:line of each of its lines.
   hitch-map outline <map>     one line per block in reading order.
@@ -1063,10 +1065,15 @@ def a(href, inner, title=""):
 
 
 def pr_link(m, at):
-    """T3's PR panel opens at the line only in this form."""
+    """T3's PR panel opens at the line only in this form; a browser gets the file's diff in Azure's
+    Files tab (the line parameters are the file viewer's)."""
     pin = re.match(r"(.+):(\d+)$", at or "")
     if not (m.get("url") and pin):
         return None
+    if m.get("page") and re.match(r"https://dev\.azure\.com/.+/_git/[^/?#]+/pullrequest/\d+$", m["url"]):
+        line = pin[2]
+        return (f'{m["url"]}?_a=files&path=/{urllib.parse.quote(pin[1])}&line={line}&lineEnd={line}'
+                "&lineStartColumn=1&lineEndColumn=1&lineStyle=plain")
     return f'{m["url"]}#diff-{hashlib.sha256(pin[1].encode()).hexdigest()}R{pin[2]}'
 
 
@@ -1122,8 +1129,22 @@ def flow_html(m, rows):
             + rows_html(m, rows, lane) + "</div>")
 
 
-def cmd_html(mp):
+# Outside T3, which otherwise supplies the theme's variables.
+PAGE_CSS = """
+:root{color-scheme:light dark;--background:#fff;--foreground:#1d1d21;--muted-foreground:#686872;--card:#fafafa;
+--border:#e3e3e8;--secondary:#efeff2;--primary:#2557d6;--success:#17803d;--warning:#b25a06;--destructive:#bf1d1d;
+--code-background:#f3f3f5;--radius:8px}
+@media (prefers-color-scheme:dark){:root{--background:#111114;--foreground:#e5e5e8;--muted-foreground:#9b9ba4;
+--card:#18181c;--border:#2b2b31;--secondary:#24242a;--primary:#6c9cff;--success:#4fd17f;--warning:#f2b33d;
+--destructive:#f47272;--code-background:#1c1c21}}
+body{background:var(--background);color:var(--foreground);font-family:system-ui,sans-serif;
+  max-width:1000px;margin:24px auto;padding:0 16px}
+"""
+
+
+def cmd_html(mp, page=False):
     m, done = load(mp), reviewed(mp)
+    m["page"] = page
     s = stats(m)
     stars, by_block = focus_stars(m)
     tests = slice_tests(m)
@@ -1137,7 +1158,8 @@ def cmd_html(mp):
              e(f'~{s["read_lines"]} lines · {s["read_files"]} files'),
              e(f'tests hidden: {len(s["tests"])} files') if s["tests"] else "",
              e(f'{m["base_sha"][:7]}..{m["head_sha"][:7]}' + (" + worktree" if m.get("live") else ""))]
-    out = [f"<title>{e(title)}</title><style>{CSS}</style>", '<div class="top">',
+    out = [f"<title>{e(title)}</title><style>{CSS}</style>", f"<style>{PAGE_CSS}</style>" if page else "",
+           '<div class="top">',
            f'<p>{e(m.get("intent"))}</p>' if m.get("intent") else "",
            '<div class="chips">' + "".join(f'<span class="chip">{c}</span>' for c in chips if c) + "</div>"]
     if len(sliced) > 1:
@@ -1215,9 +1237,13 @@ def cmd_html(mp):
         out.append('<section class="card runs">' + ("<h3>When it runs</h3>" + "".join(rest) if rest else "")
                    + (f'<div class="more">{"".join(more)}</div>' if more else "") + "</section>")
     out.append(f"<script>{JS}</script>")
-    page = Path(mp).with_suffix(".html")
-    page.write_text("<!doctype html><meta charset=utf-8>" + "\n".join(x for x in out if x))
-    return page
+    path = Path(mp).with_suffix(".page.html" if page else ".html")
+    doc = "\n".join(x for x in out if x)
+    if page:
+        # Published pages are sandboxed: a new tab inherits it, gets an opaque origin, and Azure renders blank.
+        doc = doc.replace(' target="_blank" rel="noopener"', "")
+    path.write_text("<!doctype html><meta charset=utf-8>" + doc)
+    return path
 
 
 # ---------------------------------------------------------------- main
@@ -1258,6 +1284,8 @@ def main(argv):
         return report(problems)
     elif cmd == "html" and len(args) == 1:
         print(cmd_html(args[0]))
+    elif cmd == "html" and len(args) == 2 and args[0] == "--page":
+        print(cmd_html(args[1], page=True))
     elif cmd == "flow" and len(args) == 1:
         cmd_flow(args[0])
     elif cmd == "outline" and len(args) == 1:
