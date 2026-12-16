@@ -53,7 +53,7 @@ Mechanics are short-lived: a subagent's cache expires after 5 idle minutes, and 
 ## Fresh thread
 
 Every tower call re-reads the whole thread, and a long one compacts again and again. Hand the Loop to a new thread instead of growing this one.
-- When, at the first point where none of your agents runs: a batch's PRs are all completed (step 11, before the next step 1), a Story is done (step 12), or this thread was compacted (it starts with a summary of an earlier conversation).
+- When, at the first point where none of your agents runs: a batch's PRs are all completed (step 11, before the next step 1), a Task landed (Feature mode), a Story is done (step 12), this thread was compacted (it starts with a summary of an earlier conversation), or it has run more than 4 hours. Each open thread's session holds ~3-4 GB; long ones starve the other sessions of RAM.
 - How: stop your `hitch-pr wait`, then `t3_thread_launch` (same project, same model), titled as in Start step 5, message `Run the hitch-tower skill with <input>` plus `unattended` if given, plus ≤ 5 lines of what Azure and git don't hold: open questions to the user, unanswered requests, the `decisions.md` path. Reply with its `link` in one line and stop. The new thread resumes via Start step 3.
 - No T3 tools: tell the user to start `/hitch-tower <input>` in a new session.
 
