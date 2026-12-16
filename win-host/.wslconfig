@@ -3,6 +3,9 @@ guiApplications=false
 # Leave 4 of 16 cores to Windows so heavy WSL load (agents, nix builds)
 # can't starve the desktop.
 processors=12
+# Default is half of the 62 GB. Parallel agent sessions + dotnet builds blew
+# past 30 GB and swap-thrashed (load 62); leave ~18 GB to Windows.
+memory=44GB
 
 [experimental]
 # Shrink VHDs on fstrim so space freed inside WSL returns to C:.
