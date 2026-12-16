@@ -7,7 +7,20 @@
     ./hitch-reaper.nix
     ./hitch-graph.nix
     ./rex.nix
+    ./llm-proxy.nix
   ];
+
+  # T3 Code runs every agent session (and the builds it starts) in this slice.
+  # Each long session holds 3-4 GB; uncapped, seven of them pushed the VM into
+  # swap and every session stalled. Over MemoryHigh the slice is reclaimed and
+  # slowed, at MemoryMax the kernel kills the largest session, so the shell,
+  # T3 itself and Windows stay usable. Little swap: swapping is the stall.
+  xdg.configFile."systemd/user/app-t3code-agents.slice.d/memory.conf".text = ''
+    [Slice]
+    MemoryHigh=34G
+    MemoryMax=37G
+    MemorySwapMax=2G
+  '';
 
   # Hand git credentials to the Windows GCM, which keeps them in Windows
   # Credential Manager (DPAPI-encrypted) and shares them with Windows-side

@@ -8,6 +8,24 @@
 
   environment.systemPackages = [ pkgs.secretspec pkgs.devenv ];
 
+  # Client key `laptop` of the company llm-proxy (llm-proxy.nix)
+  age.secrets.ensor-llm-proxy-key = {
+    file = ../../secrets/ensor-llm-proxy-key.age;
+    path = "/home/cgpp/.secrets/ensor/llm-proxy-key";
+    owner = "cgpp";
+    mode = "600";
+  };
+
+  # Backstop for memory outside the agents' slice (home.nix): kill the largest
+  # process early instead of letting the VM swap-thrash for an hour (load 147
+  # on 2026-12-16). T3 itself is never picked: it would take every session down.
+  services.earlyoom = {
+    enable = true;
+    freeMemThreshold = 5;
+    freeSwapThreshold = 10;
+    extraArgs = [ "--avoid" "^(t3|t3-resource-mon|systemd|init)$" ];
+  };
+
   # T3 Code's preview browser: its own chrome-headless-shell (~/.t3/tools), run through nix-ld
   programs.nix-ld.libraries = with pkgs; [
     glib nspr nss atk at-spi2-atk at-spi2-core dbus expat libgbm libxkbcommon systemd alsa-lib

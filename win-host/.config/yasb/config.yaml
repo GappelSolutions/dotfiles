@@ -78,26 +78,23 @@ widgets:
       max_length: 40
       max_length_ellipsis: '...'
       monitor_exclusive: false
+  # llm-proxy pool (win-host/.config/yasb/llm-usage.ps1); left click refreshes.
   claude_usage:
-    type: yasb.claude_usage.ClaudeUsageWidget
+    type: yasb.custom.CustomWidget
     options:
-      label: 'Claude {five_hour}% ({five_hour_reset}) · 7d {seven_day}% ({seven_day_reset})'
-      label_alt: '{five_hour}% ({five_hour_reset}) · 7d {seven_day}% ({seven_day_reset})'
-      update_interval: 60
-      cache_ttl: 120
-      five_hour_reset_format: relative
-      seven_day_reset_format: relative
-      menu:
-        blur: true
-        round_corners: true
-        round_corners_type: normal
-        border_color: system
-        alignment: center
-        direction: down
-        offset_top: 6
+      class_name: claude-usage
+      label: 'Claude {data[five]}% ({data[five_reset]}) · 7d {data[seven]}% ({data[seven_reset]})'
+      label_alt: 'Claude pool of {data[n]}'
+      tooltip: true
+      tooltip_label: '{data[tip]}'
+      exec_options:
+        run_cmd: 'pwsh.exe -NoProfile -NonInteractive -File "%USERPROFILE%\.config\yasb\llm-usage.ps1"'
+        run_interval: 120000
+        return_format: json
+        use_shell: true
       callbacks:
-        on_left: toggle_menu
-        on_middle: refresh
+        on_left: exec_cmd
+        on_middle: do_nothing
         on_right: toggle_label
   wifi:
     type: yasb.wifi.WifiWidget

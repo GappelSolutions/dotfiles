@@ -21,11 +21,7 @@ usage() {
   if [ -f "$cache" ] && [ $(($(date +%s) - $(stat -c %Y "$cache" 2>/dev/null || echo 0))) -lt "$ttl" ]; then
     json=$(cat "$cache")
   else
-    local token
-    token=$(jq -r '.claudeAiOauth.accessToken // empty' ~/.claude/.credentials.json 2>/dev/null)
-    [ -n "$token" ] || return
-    json=$(curl -s --max-time 3 -H "Authorization: Bearer $token" -H "anthropic-beta: oauth-2025-04-20" \
-      https://api.anthropic.com/api/oauth/usage 2>/dev/null)
+    json=$(~/.claude/usage-fetch.sh)
     jq -e ".$key.utilization" <<<"$json" >/dev/null 2>&1 || return
     printf '%s' "$json" >"$cache"
   fi

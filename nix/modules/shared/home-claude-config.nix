@@ -7,6 +7,7 @@ in
   home.file.".claude/CLAUDE.md".source = repo + /claude/.claude/CLAUDE.md;
   home.file.".claude/settings.json".source = repo + /claude/.claude/settings.json;
   home.file.".claude/statusline-command.sh".source = repo + /claude/.claude/statusline-command.sh;
+  home.file.".claude/usage-fetch.sh".source = repo + /claude/.claude/usage-fetch.sh;
   home.file.".claude/hooks/usage-limit.sh".source = repo + /claude/.claude/hooks/usage-limit.sh;
   home.file.".claude/hooks/no-filtered-checks.sh".source = repo + /claude/.claude/hooks/no-filtered-checks.sh;
 

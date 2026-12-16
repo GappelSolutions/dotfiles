@@ -52,4 +52,6 @@ in
   "gdm-ui-cga-password.age".publicKeys = [ masterKey ];
   # hitch-agents login body {"user", "password"} (agents.hitch.ensor.test), used by the hitch-share skill
   "hitch-agents-login.age".publicKeys = [ masterKey ];
+  # llm-proxy client key `laptop` (NOVA/Infra docs/cloud-hetzner/llm-proxy.md), bare; WSL + Windows Claude
+  "ensor-llm-proxy-key.age".publicKeys = [ masterKey ];
 }
