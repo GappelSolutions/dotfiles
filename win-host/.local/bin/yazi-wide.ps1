@@ -1,6 +1,6 @@
-# yazi maximized in a Rex app of its own (rex-solo.ps1), gone when yazi quits. Returns once it
-# is. Win+E (win-host/register-yazi-wine.ps1) and Raycast start it detached; yazi-pick.ps1 runs it
-# with -Chooser and waits.
+# yazi as a full-width row across the top third, in a Rex app of its own (rex-solo.ps1 -Wide), gone
+# when yazi quits. Returns once it is (and the layout is back). Win+E (win-host/register-yazi-wine.ps1)
+# and Raycast start it detached; yazi-pick.ps1 runs it with -Chooser and waits.
 #
 #   yazi-wide.ps1 [dir] [-Chooser file]    dir defaults to %USERPROFILE%; -Chooser: yazi writes the
 #                                          paths opened with Enter there and quits (a file picker)
@@ -17,4 +17,4 @@ $lines = @(foreach ($v in [Environment]::GetEnvironmentVariables('User').GetEnum
 $lines += 'set TERM_PROGRAM=ghostty'
 $lines += if ($Chooser) { "yazi `"--chooser-file=$($Chooser -replace '%', '%%')`"" } else { 'yazi' }
 
-& "$PSScriptRoot\rex-solo.ps1" -Dir $Dir -Command ($lines -join "`r`n")
+& "$PSScriptRoot\rex-solo.ps1" -Dir $Dir -Command ($lines -join "`r`n") -Wide

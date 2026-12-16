@@ -28,11 +28,13 @@ play = [
 ]
 # yazi's preset, but on Windows ShellExecute via rundll32, not cmd's start: start refuses files
 # someone else has open in Word on a share ("being used by another process"), and yazi swallows the
-# error, so Enter did nothing
+# error, so Enter did nothing. Not rundll32 either: the app it starts (Word) is its child, inside the
+# Rex job yazi runs in, and dies with the yazi window. explorer.exe hands the file to the running
+# Explorer, which starts the app outside the job.
 open = [
 	{ run = "xdg-open %s1",    desc = "Open", for = "linux" },
 	{ run = "open %s",         desc = "Open", for = "macos" },
-	{ run = 'rundll32 shell32.dll,ShellExec_RunDLL %s1', desc = "Open", for = "windows", orphan = true },
+	{ run = 'explorer.exe %s1', desc = "Open", for = "windows", orphan = true },
 	{ run = "termux-open %s1", desc = "Open", for = "android" },
 ]
 
