@@ -18,4 +18,4 @@ Produce one message with these sections:
 Rules:
 - No filler, no re-explaining things derivable from reading the code.
 - If the user has an in-progress Plan or Task list, reference it instead of re-summarizing it.
-- In T3 Code, when asked to hand over (or move to a fresh thread): `t3_thread_launch` (same project, same model, same title) with the handover as its message, reply with its `link` in one line, and stop. Otherwise end by asking whether to paste this into a fresh session/agent now, or keep working.
+- In T3 Code, when asked to hand over (or move to a fresh thread): `t3_thread_launch` (same project, same model, same title) with the handover as its message, settle this thread (`t3_thread_organize` `settle`, no `threadId`; applies at turn end), reply with the new thread's `link` in one line, and stop. Otherwise end by asking whether to paste this into a fresh session/agent now, or keep working.
