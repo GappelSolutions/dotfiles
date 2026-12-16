@@ -2,10 +2,13 @@
 # Pool % = mean over the Claude accounts (share of the pooled capacity used); reset = the soonest.
 # Key: %USERPROFILE%\.claude\llm-proxy-key, written by the WSL rebuild (nix/hosts/wsl/llm-proxy.nix).
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 
-function Rel($iso) {
-  if (-not $iso) { return '?' }
-  $s = ([datetimeoffset]::Parse($iso) - [datetimeoffset]::UtcNow).TotalMinutes
+# Invoke-RestMethod already turns ISO timestamps into DateTime.
+function Rel($t) {
+  if (-not $t) { return '?' }
+  $at = if ($t -is [datetime]) { [datetimeoffset]$t } else { [datetimeoffset]::Parse($t, [cultureinfo]::InvariantCulture) }
+  $s = ($at - [datetimeoffset]::UtcNow).TotalMinutes
   if ($s -le 0) { return 'now' }
   if ($s -lt 60) { return '{0}m' -f [int]$s }
   if ($s -lt 1440) { return '{0}h{1:00}' -f [int][math]::Floor($s / 60), [int]($s % 60) }
