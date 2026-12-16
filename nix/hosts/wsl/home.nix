@@ -15,6 +15,9 @@
   # explicitly so GCM can never be steered into writing plaintext files on
   # the Windows side either. The escaped space is required: git runs the
   # helper string through the shell.
+  # Imported by the shared ~/.claude/CLAUDE.md: Windows paths (Y:\...) map to /mnt/<drive>.
+  home.file.".claude/wsl.md".source = ../../../claude/.claude/wsl.md;
+
   programs.git.settings.credential = {
     helper = lib.mkForce "/mnt/c/Program\\ Files/Git/mingw64/bin/git-credential-manager.exe";
     credentialStore = "wincredman";
