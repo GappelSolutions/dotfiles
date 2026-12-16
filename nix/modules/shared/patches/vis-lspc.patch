@@ -1,7 +1,20 @@
 diff -ru a/init.lua b/init.lua
---- a/init.lua	2026-11-12 14:37:16.932876554 +0100
-+++ b/init.lua	2026-11-12 14:37:16.980814335 +0100
-@@ -1078,10 +1078,11 @@
+--- a/init.lua
++++ b/init.lua
+@@ -366,7 +366,11 @@
+     if doc_pos.line then
+       vis.win.selection:to(doc_pos.line, doc_pos.col or 0)
+     end
+-    vis:command('lspc-open')
++    -- a server still starting (the file's syntax has another one) opens the file once it is up
++    local ls = lspc.get_running_ls(vis.win)
++    if not ls or ls.initialized then
++      vis:command('lspc-open')
++    end
+   else
+     vis.win.selection:to(doc_pos.line, doc_pos.col)
+   end
+@@ -1078,10 +1082,11 @@
      local scope = item.scopeUri and uri_to_path(item.scopeUri)
      local effective_settings = settings.effective_settings(ls, item.section, scope)
      -- If we can not provide any settings LSP requires that null is present in the result array.
@@ -14,7 +27,7 @@ diff -ru a/init.lua b/init.lua
      end
    end
    response.result = results
-@@ -1166,7 +1167,7 @@
+@@ -1166,7 +1171,7 @@
    local req = self.inflight[method.id]
    if req and not method.method then
      self:handle_method_response(method, req)

@@ -98,7 +98,8 @@ in
 
   xdg.configFile."vis/plugins".source = pkgs.linkFarm "vis-plugins" {
     # the patch answers workspace/configuration with a null per unconfigured item (it sent
-    # [], and nixd exits on the short array) and drops replies to no pending request
+    # [], and nixd exits on the short array), drops replies to no pending request, and doesn't
+    # report "not initialized yet" when a jump lands in a file whose server still starts
     vis-lspc = pkgs.applyPatches {
       name = "vis-lspc";
       src = plugin "https://gitlab.com/muhq/vis-lspc"

@@ -2,6 +2,8 @@ vis.events.subscribe(vis.events.INIT, function()
 	vis.options.autoindent = true
 	vis.options.ignorecase = true
 	vis:command('set theme iceberg')
+	-- windows side by side; vis stacks them unless :vsplit or :vnew ran (<C-w>s is one too)
+	vis:command('set layout v')
 end)
 
 -- vis has neither a csv filetype nor lexer: ../lexers/csv.lua
