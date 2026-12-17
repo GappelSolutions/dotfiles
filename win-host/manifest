@@ -81,3 +81,10 @@ file    win-host/.claude/CLAUDE.md                          .claude/CLAUDE.md
 seed    win-host/.t3/userdata/settings.json                 .t3/userdata/settings.json
 seed    win-host/.t3/userdata/client-settings.json          .t3/userdata/client-settings.json
 seed    win-host/.t3/userdata/desktop-settings.json         .t3/userdata/desktop-settings.json
+
+# FortiClient VPN from Raycast ("Forti VPN"): forti-tui.exe (ratatui; source below, cargo build
+# --release, then copy the exe from %LOCALAPPDATA%\forti-tui\target\release to .local\bin) over
+# forti-vpn.ps1, which drives FortiClient's hidden windows through MSAA. komorebi ignores
+# FortiClient's windows (ignore_rules in assets/komorebi.json).
+file    win-host/.local/bin/forti-vpn.ps1                   .local/bin/forti-vpn.ps1
+dir     win-host/.local/src/forti-tui                       .local/src/forti-tui

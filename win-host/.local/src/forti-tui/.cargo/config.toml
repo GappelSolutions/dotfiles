@@ -1,0 +1,4 @@
+# Build output outside the source folder: dotfiles' sync.sh copies this folder as a whole.
+# Relative to the folder holding .cargo: %USERPROFILE%\AppData\Local\forti-tui\target
+[build]
+target-dir = "../../../AppData/Local/forti-tui/target"

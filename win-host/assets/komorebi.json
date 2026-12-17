@@ -6,7 +6,8 @@
   "default_workspace_padding": 8,
   "default_container_padding": 8,
   "ignore_rules": [
-    { "kind": "Exe", "id": "handy.exe", "matching_strategy": "Equals" }
+    { "kind": "Exe", "id": "handy.exe", "matching_strategy": "Equals" },
+    { "kind": "Exe", "id": "FortiClient.exe", "matching_strategy": "Equals" }
   ],
   "manage_rules": [
     [

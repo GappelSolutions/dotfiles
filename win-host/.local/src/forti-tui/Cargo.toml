@@ -1,0 +1,24 @@
+[package]
+name = "forti-tui"
+version = "0.1.0"
+edition = "2021"
+description = "FortiClient VPN state, connect and disconnect in a small TUI (backend: ~/.local/bin/forti-vpn.ps1)"
+
+[dependencies]
+ratatui = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
+  "Win32_Security_Authentication_Identity",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

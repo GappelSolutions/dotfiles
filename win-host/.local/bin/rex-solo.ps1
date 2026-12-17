@@ -76,10 +76,14 @@ Locked {
   [IO.File]::WriteAllText("$rexData\window.json", $window)
 }
 
-Add-Type -Namespace RexSolo -Name Win -MemberDefinition @'
+# Only -Wide needs these, and compiling them costs ~0.5 s before the app can start: compiled there.
+function LoadWin {
+  if ('RexSolo.Win' -as [type]) { return }
+  Add-Type -Namespace RexSolo -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 '@
+}
 function KomorebiState { komorebic state | Out-String | ConvertFrom-Json }
 
 # change-layout's names for komorebi's layouts; custom layouts have no Default and are left alone
@@ -92,6 +96,7 @@ $layouts = @{
 # -Wide: makes the app's window the wide row. Returns monitor, workspace and previous layout when
 # it changed the workspace's layout (and so has to restore it), else $null.
 function Arrange {
+  LoadWin
   # the app's window, once it has the focus (komorebi's commands act on the focused window)
   $deadline = (Get-Date).AddSeconds(10)
   while ($true) {
