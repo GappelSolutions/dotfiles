@@ -10,17 +10,37 @@
     ./llm-proxy.nix
   ];
 
-  # T3 Code runs every agent session (and the builds it starts) in this slice.
-  # Each long session holds 3-4 GB; uncapped, seven of them pushed the VM into
-  # swap and every session stalled. Over MemoryHigh the slice is reclaimed and
-  # slowed, at MemoryMax the kernel kills the largest session, so the shell,
-  # T3 itself and Windows stay usable. Little swap: swapping is the stall.
+  # T3 Code runs every agent session (and the builds it starts) in this slice
+  # and sets its MemoryHigh/MemoryMax at runtime (total-6G/total-4G with swap),
+  # overriding any drop-in. Long sessions hold 5-6 GB; at MemoryHigh the kernel
+  # throttled every session for hours without killing one (load 127,
+  # 2026-12-18). So: no MemoryHigh (T3's own choice when there is no swap), no
+  # swap for the slice, and at MemoryMax or under sustained reclaim stalls
+  # (systemd-oomd) one session is killed instead of all of them crawling.
   xdg.configFile."systemd/user/app-t3code-agents.slice.d/memory.conf".text = ''
     [Slice]
-    MemoryHigh=34G
-    MemoryMax=37G
-    MemorySwapMax=2G
+    MemorySwapMax=0
+    ManagedOOMMemoryPressure=kill
+    ManagedOOMMemoryPressureLimit=60%
   '';
+
+  # T3 rewrites MemoryHigh whenever it starts; reset it right after.
+  systemd.user.paths.t3-agents-memory-high = {
+    Unit.Description = "Watch T3's MemoryHigh on the agents' slice";
+    Path.PathChanged = "%t/systemd/user.control/app-t3code-agents.slice.d/50-MemoryHigh.conf";
+    Install.WantedBy = [ "default.target" ];
+  };
+  systemd.user.services.t3-agents-memory-high = {
+    Unit.Description = "Drop T3's MemoryHigh on the agents' slice";
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "t3-agents-memory-high" ''
+        s=app-t3code-agents.slice
+        [ "$(systemctl --user show -P MemoryHigh $s)" = infinity ] ||
+          exec systemctl --user set-property --runtime $s MemoryHigh=infinity
+      '');
+    };
+  };
 
   # Hand git credentials to the Windows GCM, which keeps them in Windows
   # Credential Manager (DPAPI-encrypted) and shares them with Windows-side

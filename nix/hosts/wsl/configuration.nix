@@ -26,6 +26,10 @@
     extraArgs = [ "--avoid" "^(t3|t3-resource-mon|systemd|init)$" ];
   };
 
+  # Acts only on units that ask for it: the agents' slice (home.nix). No
+  # default slices, so nothing outside it is ever picked.
+  systemd.oomd.enable = true;
+
   # T3 Code's preview browser: its own chrome-headless-shell (~/.t3/tools), run through nix-ld
   programs.nix-ld.libraries = with pkgs; [
     glib nspr nss atk at-spi2-atk at-spi2-core dbus expat libgbm libxkbcommon systemd alsa-lib
