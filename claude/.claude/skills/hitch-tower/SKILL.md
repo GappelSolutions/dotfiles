@@ -48,14 +48,7 @@ Mechanics are short-lived: a subagent's cache expires after 5 idle minutes, and 
    - `ghost`: the brief from this session's `/hitch-duck ghost`, one Task with no ID. No bouncer, no Azure states, links or Plan. Branch: the naming rule without the ID.
 3. Rebuild the state from Azure and git, per Task: its PR and PR status, whether its worktree exists, which dev namespace it leases (step 5); its `refs/hitch/<task-id>/{base,reviewed}` (steps 4, 10); its after-merge record `~/.local/state/hitch/after-merge/<task-id>` (step 11): show its `RESULT` line. Never keep a state file. A later session resumes the same way.
 4. Show `| Task | state | PR | blocked by |` (and the mode), then enter the loop where each Task stands.
-5. In T3 Code, name this thread: `t3_thread_update` `rename`, title `tower <F|S|T><id> <topic>`, ≤ 30 chars, topic 1–2 words (`tower F7502 manual export`). Every thread you launch follows the same rule.
-
-## Fresh thread
-
-Every tower call re-reads the whole thread, and a long one compacts again and again. Hand the Loop to a new thread instead of growing this one.
-- When, at the first point where none of your agents runs: a batch's PRs are all completed (step 11, before the next step 1), a Task landed (Feature mode), a Story is done (step 12), this thread was compacted (it starts with a summary of an earlier conversation), it has run more than 4 hours, or `~/.claude/skills/hitch-tower/session-gb` (this session's resident memory, checked each time step 11 wakes) prints more than 4. Long sessions grow to 5-7 GB and starve the others of RAM; a fresh one starts below 0.5 GB.
-- How: stop your `hitch-pr wait`, then `t3_thread_launch` (same project, same model), titled as in Start step 5, message `Run the hitch-tower skill with <input>` plus `unattended` if given, plus ≤ 5 lines of what Azure and git don't hold: open questions to the user, unanswered requests, the `decisions.md` path. Then settle this thread (`t3_thread_organize` `settle`, no `threadId`; applies at turn end), reply with the new thread's `link` in one line and stop. The new thread resumes via Start step 3.
-- No T3 tools: tell the user to start `/hitch-tower <input>` in a new session.
+5. In T3 Code, name this thread: `t3_thread_update` `rename`, title `tower <F|S|T><id> <topic>`, ≤ 30 chars, topic 1–2 words (`tower F7502 manual export`).
 
 ## Feature mode
 
