@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Resident memory of the Claude session running this command, in GB (one
+# decimal). Walks up from the calling shell to the nearest `claude` process.
+# Prints nothing and exits 1 outside one.
+p=$PPID
+while [ "${p:-0}" -gt 1 ]; do
+  if [ "$(cat /proc/$p/comm 2>/dev/null)" = claude ]; then
+    awk '/^VmRSS:/ { printf "%.1f\n", $2 / 1048576 }' /proc/$p/status
+    exit 0
+  fi
+  p=$(awk '{ print $4 }' /proc/$p/stat 2>/dev/null)
+done
+exit 1
