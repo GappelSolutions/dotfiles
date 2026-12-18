@@ -8,14 +8,17 @@ let
   keyFile = "/home/cgpp/.secrets/ensor/llm-proxy-key";
 
   # WSL: the shared settings plus the proxy; the key stays out of the store.
-  settings = pkgs.runCommand "claude-settings.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  # In its own directory, not at the store's top level: Claude Code watches the
+  # settings file's parent directory (home-claude-config.nix).
+  settings = pkgs.runCommand "claude-settings" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    mkdir $out
     jq --arg url ${url} --arg helper "cat ${keyFile}" \
       '.env = ((.env // {}) + {ANTHROPIC_BASE_URL: $url}) | .apiKeyHelper = $helper' \
-      ${../../../claude/.claude/settings.json} > $out
+      ${../../../claude/.claude/settings.json} > $out/settings.json
   '';
 in
 {
-  home.file.".claude/settings.json".source = lib.mkForce settings;
+  home.file.".claude/settings.json".source = lib.mkForce "${settings}/settings.json";
 
   # Windows: its settings.json is Claude's own (not synced), so only the two env keys are merged in;
   # the key file also feeds yasb's llm-usage.ps1.
