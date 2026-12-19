@@ -54,4 +54,8 @@ in
   "hitch-agents-login.age".publicKeys = [ masterKey ];
   # llm-proxy client key `laptop` (NOVA/Infra docs/cloud-hetzner/llm-proxy.md), bare; WSL + Windows Claude
   "ensor-llm-proxy-key.age".publicKeys = [ masterKey ];
+  # civrev-like Android release keystore (PKCS12, alias civrev-like) and its store password; deployed to
+  # ~/.secrets/civrev-like/ for run-windows --export. Lose it and no update installs over the release build.
+  "civrev-android-release-p12.age".publicKeys = [ masterKey ];
+  "civrev-android-release-pass.age".publicKeys = [ masterKey ];
 }

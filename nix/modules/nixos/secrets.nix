@@ -63,5 +63,18 @@
       path = "/home/cgpp/.config/lazyops/config.toml";
       owner = "cgpp";
     };
+    # civrev-like Android release signing (run-windows --export reads these paths by default)
+    civrev-android-release-p12 = {
+      file = ../../secrets/civrev-android-release-p12.age;
+      path = "/home/cgpp/.secrets/civrev-like/android-release.p12";
+      owner = "cgpp";
+      mode = "600";
+    };
+    civrev-android-release-pass = {
+      file = ../../secrets/civrev-android-release-pass.age;
+      path = "/home/cgpp/.secrets/civrev-like/android-release.pass";
+      owner = "cgpp";
+      mode = "600";
+    };
   };
 }
