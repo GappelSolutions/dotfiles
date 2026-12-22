@@ -1,6 +1,8 @@
 -- Rex keys (%APPDATA%\rex\init.lua, read by the Rex server; synced by win-host/sync.sh).
 -- Look lives in the client's config.ini (win-host/AppData/Local/Superlogical/Rex/config.ini).
--- Apply after editing: rex config reload. Check: rex config check, rex keymap.
+-- Apply after editing: rex config reload, and again with REX_RUNTIME_DIR=%LOCALAPPDATA%\rex-solo
+-- (rex-solo.ps1's own server for yazi and vis keeps the old keys otherwise). Check: rex config
+-- check, rex keymap.
 --
 -- zellij-style keys:
 --   ctrl+shift+hjkl/n/m          direct, like zellij's Alt binds; ctrl+shift+o new session
@@ -9,14 +11,11 @@
 --                                s scroll (copy mode), j/k scroll a row, o session; esc/enter/ctrl+a
 --                                back to locked
 
--- On Windows `cmd` is Ctrl, so the client's cmd+ defaults take plain Ctrl keys that shells and
--- vis need. Hand them back to the terminal.
+-- Plain Ctrl keys the client still binds by default, handed back to shells and vis. Since config
+-- version 2 (client 0.1.1-preview.60) super is the Win key, not Ctrl, so ctrl+v/d/k/p/n/g/f/./
+-- are free already: unbinding a free key is a config problem.
 for _, key in ipairs({
-  "ctrl+c", "ctrl+v",                -- SIGINT, vis block select (ctrl+shift+c/v copy and paste)
-  "ctrl+d",                          -- EOF
-  "ctrl+k", "ctrl+p", "ctrl+n",      -- kill line, history
-  "ctrl+g", "ctrl+f",                -- cancel, forward char
-  "ctrl+/", "ctrl+.",                -- undo
+  "ctrl+c",                          -- SIGINT (ctrl+shift+c/v copy and paste)
   "ctrl+home", "ctrl+end", "ctrl+pageup", "ctrl+pagedown",
 }) do
   rex.unbind(key)
