@@ -291,6 +291,21 @@ function State {
 }
 
 $FcDir = 'C:\Program Files\Fortinet\FortiClient'
+# Chromium pauses windows it thinks nobody sees (covered by others, in the background), and
+# Microsoft's sign-in page then stalls: FortiClient runs with that turned off
+$FcFlags = '--force-renderer-accessibility', '--disable-renderer-backgrounding',
+  '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'
+
+# A FortiClient started from elsewhere (Start menu, tray) runs without those flags: restart it.
+# Only before a connect, when there's no tunnel to lose.
+function Restart-Unflagged {
+  $main = Get-CimInstance Win32_Process -Filter "Name='FortiClient.exe'" |
+    Where-Object { $_.CommandLine -notmatch '--type=' }
+  if (-not $main -or @($main | Where-Object { $_.CommandLine -notmatch 'disable-backgrounding-occluded-windows' }).Count -eq 0) { return }
+  Log 'restarting FortiClient with its flags'
+  Get-Process FortiClient -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  for ($i = 0; $i -lt 50 -and (Get-Process FortiClient -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
+}
 function ConsoleWindow {
   $p = @(Get-Process FortiClient -ErrorAction SilentlyContinue).Id
   if (-not $p) { return [IntPtr]::Zero }
@@ -305,7 +320,7 @@ function Console-Ready([IntPtr]$focus) {
   if ($h -ne [IntPtr]::Zero -and (& $ready $h)) { return $h }
   # a FortiClient started from elsewhere fails to load its native module and never opens a window:
   # it has to run from its own folder (it loads FortiElevate.exe and its DLLs relative to it)
-  Start-Process "$FcDir\FortiClient.exe" -WorkingDirectory $FcDir -ArgumentList '--force-renderer-accessibility', 'fabricagent://navPage=vpn'
+  Start-Process "$FcDir\FortiClient.exe" -WorkingDirectory $FcDir -ArgumentList ($FcFlags + 'fabricagent://navPage=vpn')
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while ($sw.Elapsed.TotalSeconds -lt 30) {
     $h = ConsoleWindow
@@ -358,6 +373,7 @@ function Connect-Guarded([IntPtr]$focus) {
     Start-Sleep -Seconds 1
   }
   Emit @{ type = 'step'; message = 'Connecting' }
+  Restart-Unflagged
   Click-Console 'Connect' $focus
 
   $auth = [IntPtr]::Zero
@@ -371,7 +387,7 @@ function Connect-Guarded([IntPtr]$focus) {
   if ($auth -eq [IntPtr]::Zero) { Emit @{ type = 'error'; message = 'FortiClient opened no sign-in window' }; return }
   Emit @{ type = 'step'; message = 'Signing in' }
 
-  $typed = $null; $chose = $null; $number = $null; $lastPage = ''; $dialogs = 0; $sw.Restart()
+  $typed = $null; $chose = $null; $trying = $null; $number = $null; $lastPage = ''; $dialogs = 0; $sw.Restart()
   while ($sw.Elapsed.TotalSeconds -lt 240) {
     if (IsUp) { Emit @{ type = 'done'; state = 'connected' }; return }
     # the window is followed by its handle: its title follows the page while it loads
@@ -390,7 +406,22 @@ function Connect-Guarded([IntPtr]$focus) {
     # each new page into the log: the sign-in pages change, and this is how to see what it showed
     $short = ($page | Where-Object { $_ -notmatch 'https?://' } | Select-Object -Unique) -join ' / '
     if ($short -ne $lastPage) { $lastPage = $short; Log "page: $short" }
-    if ($text -match "(?m)^42\|Enter your email" -and $text -match "(?m)^43\|Next$" -and (-not $typed -or $typed.Elapsed.TotalSeconds -gt 8)) {
+    # "Trying to sign you in" = Entra Seamless SSO: Kerberos against the domain controller, which is
+    # only reachable through the VPN. It usually gives up after ~4 s, but some mornings it hangs for
+    # minutes (2026-12-21/22). It can't succeed here: press its Cancel, which goes on to the email page.
+    $ssoPage = $text -match "(?m)^20\|Trying to sign you in$"
+    if (-not $ssoPage) { $trying = $null }
+    if ($ssoPage) {
+      if (-not $trying) { $trying = [Diagnostics.Stopwatch]::StartNew() }
+      elseif ($trying.Elapsed.TotalSeconds -gt 3) {
+        Log 'cancelling Seamless SSO'
+        [void][Msaa]::Click($h, 30, 'Cancel'); $trying.Restart()
+      }
+    }
+    # the email again only when the page is back to the empty form: while it says "Please wait"
+    # it's working, and entering the email again starts it over
+    elseif ($text -match "(?m)^42\|Enter your email" -and $text -match "(?m)^43\|Next$" -and $text -notmatch "(?m)^48\|Please wait" -and
+        (-not $typed -or $typed.Elapsed.TotalSeconds -gt 15)) {
       $email = Email
       Emit @{ type = 'step'; message = "Entering $email" }
       [void][Msaa]::Type($h, $email); Start-Sleep -Milliseconds 300
@@ -416,6 +447,8 @@ function Connect-Guarded([IntPtr]$focus) {
     }
     Start-Sleep -Milliseconds 500
   }
+  # the sign-in window would stay, hidden
+  if ([Fw]::IsWindow($auth)) { [void][Fw]::PostMessage($auth, 0x0010 <# WM_CLOSE #>, [IntPtr]::Zero, [IntPtr]::Zero) }
   Emit @{ type = 'error'; message = 'timed out waiting for the approval' }
 }
 
