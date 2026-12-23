@@ -23,6 +23,12 @@
       owner = "cgpp";
       mode = "600";
     };
+    hitch-one-api-key = {
+      file = ../../secrets/hitch-one-api-key.age;
+      path = "/home/cgpp/.secrets/ensor/hitch-one-api-key";
+      owner = "cgpp";
+      mode = "600";
+    };
     ensor-pve-root = {
       file = ../../secrets/pve-root-password.age;
       path = "/home/cgpp/.secrets/ensor/pve-root";

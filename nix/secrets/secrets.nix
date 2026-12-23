@@ -30,6 +30,9 @@ in
   # sudo password of ens-admin on the ensor DNS/DHCP host (hw-dns, 172.25.64.10)
   "ensor-dns-admin.age".publicKeys = [ masterKey ];
 
+  # cgpp's token for the model API on hw-hitch-one, from Infra secrets/llama-api-keys.age; re-copy after rotating there
+  "hitch-one-api-key.age".publicKeys = [ masterKey ];
+
   # Copies of Watcher_GDM server/secrets/{gap,dashboard}-env.age; re-copy after rotating there
   "ensor-gap-env.age".publicKeys = [ masterKey ];
   "ensor-dashboard-env.age".publicKeys = [ masterKey ];
