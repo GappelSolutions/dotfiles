@@ -55,7 +55,8 @@ Build a design tree: each decision branches into the decisions that depend on it
 Order:
 1. **Scope**: behavior, who it's for, what's out.
 2. **System design**: contracts, schemas, queues, stores, and the queries against them. Probe scale, failure and change over time: per-hop latency, retries per error class, retention vs the ranges the UI offers, parity with any page it replaces, and the path to the integration branch.
-3. **Program design**: modules, seams, types, test boundaries.
+3. **UI**, if it has one: name the mock, the existing page it should look like and the kit components. None fits: 5 variants side by side, rendered in chat, before anything is built. The pick is a decision.
+4. **Program design**: modules, seams, types, test boundaries.
 
 Before moving to program design, ask: "System design settled?"
 
@@ -111,8 +112,9 @@ When the frontier is empty, turn the round log into the Story's Design (shape in
 - Group by system, then program. Renumber D1…Dn in that order. From here on only the new IDs count.
 - The Story already has a Design: produce one merged Design, never a second.
 - Nothing lost: every settled decision is in a D line, merged, or shown by a sketch. ADRs still match.
+- Source spec (attachment, linked doc, mock): reread it against the draft. The Design's **Spec** line lists every departure, with its why.
 
-Design review, before the user sees the draft: one `hitch-skeptic` by its **Design review** section, with the repo path, story line, ACs and the draft. Never the round log. Task mode: only the decisions this grill changed.
+Design review, before the user sees the draft: one `hitch-skeptic` by its **Design review** section, with the repo path, story line, ACs, the source spec and the draft. Never the round log. Task mode: only the decisions this grill changed.
 - Open each question's `path:line` yourself and drop the false ones.
 - Ask the rest as grill rounds, `contradicts` and one-way doors first. Their answers go into the draft. No second review unless a one-way door changed.
 

@@ -68,6 +68,7 @@ A Story:
   ## Design (YYYY-MM-DD)
   **Scope**: …
   **Out**: …
+  **Spec**: <link or attachment> · departs: <what>: <why>, … | none   (only with a source spec)
   **Decisions**
   *System*
   - D1 …: why
@@ -227,8 +228,8 @@ az repos pr update --id <pr> --status completed --squash false --delete-source-b
 
 ### Approval
 
-A PR completes only with its policies met, never with `--bypass-policy`. The user may approve their own PRs (branch policy allows it). By default, wait for a reviewer's approval. Only the user's word for that PR changes this:
-- "self approve": vote approve as the user, then complete once the gate is READY.
+A PR completes only with its policies met, never with `--bypass-policy`. The user may approve their own PRs (branch policy allows it). By default, wait for a reviewer's approval. Only the user's word changes this:
+- "self approve" or "merge it" (that PR), "merge all" (every open PR of theirs you listed in this thread): vote approve as the user, then complete once the gate is READY. The OK holds until the merge: ask again only if a later push changes a decision.
 - "wait for <name>": add them as reviewers and wait for their vote.
 
 ```bash
@@ -257,6 +258,10 @@ A thread with a colleague's comment is resolved only when the code shows it:
 - `wontFix`: the reply explains why not.
 - A reply that only answers or asks leaves it `active`. The colleague resolves it, or asks for a change.
 
+## Before merge
+
+Before completing: what does the diff need on the shared dev environment that no pipeline delivers (config, secrets, data, a manual migration)? Check read-only that it's there. Missing: hold the merge and give the user the exact step.
+
 ## After merge
 
 A PR is done when what it merged works, not when it's completed. Steps 1–2 go to a `hitch-gofer` (merge commit, dev check, `<default>`); you do step 3. Report one line each:
@@ -267,6 +272,11 @@ A PR is done when what it merged works, not when it's completed. Steps 1–2 go 
    az pipelines runs show --id <run>
    ```
    Never queue (`az pipelines run`), retry or cancel a run yourself: runners are scarce. No run after the wait, or a failure: report it, the user decides.
+   One exception, without asking: the log shows the agent or infrastructure failed (agent lost, disk full, registry or network timeout), not a build or test step. Rerun its failed jobs, once per run, and say so:
+   ```bash
+   curl -sf -u ":$AZURE_DEVOPS_EXT_PAT" -H 'Content-Type: application/json' -X PATCH -d '{}' \
+     "$(az pipelines runs show --id <run> --query url -o tsv | sed 's/?.*//')?retry=true&api-version=7.1"
+   ```
 2. **Dev check** against the shared dev environment the default branch deploys to: send the input, read the result, clean up. Deploy, configure and fix nothing: a check that needs any of that is something the PR forgot.
 3. **After items** from the Task: do what's read-only or the user already approved, list the rest for the user.
 

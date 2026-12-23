@@ -16,6 +16,7 @@ Input: `$ARGUMENTS`
 - The user reads code in the PR. In chat: what changed and why, never the code itself.
 - PR description and annotations are read by colleagues: raw info a reviewer needs, readable like the tickets.
 - `#flag <note>` from the user marks a moment for `hitch-inspector`. Reply `noted` and carry on.
+- Questions, at any step: at most 3 per round, each with its options and your pick; the rest on one line, `Still open: …`. An ID (Task, PR, `D<n>`) never stands alone: add what it is in 2–5 words.
 - `unattended` from the user: never block on a question. Take your recommended default, note it in `/tmp/hitch-<story-id>/decisions.md`, keep going, and show that list numbered once at the end.
 - The `Never` list in `CODE.md` binds you and every agent you run.
 
@@ -81,6 +82,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
      - `medium`: bigger refactors: restructuring existing logic, a changed signature or contract with many callers, wiring through layers along an existing pattern.
      - `low`: rename, move, config or version bump, mechanical edits, a review Fix item or change request whose fix is spelled out, a rebase conflict without a semantic clash.
      - Mixed: the highest that applies. Unsure: the higher one. A Fix item asking for new logic (e.g. missing failure handling) is `high`.
+   - **UI**: a new visual whose brief has no mock and no page to match: before the mechanic, show the user 5 variants side by side (`html_render`). The pick goes into the brief.
    - **Open** items: run the duck in Task mode on them, then a fresh `hitch-mechanic` with the worktree, the updated brief and the hand-off. Review waits for it.
    - **Checks** marked `→ tower`: a `hitch-gofer` runs them in the worktree. A failure: a fresh mechanic with its report.
 4. **Review**, once per batch, after every mechanic in it has handed off. Reviews stay in chat, never on Azure. The crew below is the whole review: no other review agents.
@@ -98,7 +100,7 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
    - Idle namespaces are scaled to 0, each deployment keeping its count in the annotation `hitch/idle-replicas`. Right after taking the lease, before any deploy, restore them: `oc get deploy -n <ns> -o jsonpath='{range .items[?(@.metadata.annotations.hitch/idle-replicas)]}{.metadata.name} {.metadata.annotations.hitch/idle-replicas}{"\n"}{end}' | while read -r d r; do oc scale deploy/$d -n <ns> --replicas=$r && oc annotate deploy/$d -n <ns> hitch/idle-replicas-; done`
    - Keep it until the Task is closed, so feedback redeploys land in the same place. Then `oc delete configmap hitch-lease -n <ns>`.
    - Before every deploy: `data.task` still `<task-id>` → `oc annotate configmap hitch-lease -n <ns> hitch/renewed=$(date -u +%FT%TZ) --overwrite`; gone or another Task's → lease a free one again. `hitch-reaper` (systemd timer, every 10 min) releases a lease whose Task is closed, whose PRs are all closed, or that has no PR and wasn't renewed for 3 h.
-   - A `hitch-gofer` with the worktree, `<ns>`, the Task's dev checks, and whether it's a UI change: it deploys, checks and screenshots. Look at the screenshot yourself before the report. A failure in the code: a fresh mechanic with its report, then a new gofer.
+   - A `hitch-gofer` with the worktree, `<ns>`, the Task's dev checks, and whether it's a UI change: it deploys, checks and screenshots. Before the report, compare the screenshot yourself with the mock and page in the hand-off's **UI** line, by § UI in `CODE.md`. Off: a fresh mechanic. A failure in the code: a fresh mechanic with its report, then a new gofer.
 6. **Draft PR**: `git push -u origin <branch>`, create the draft as in `hitch-clerk`, then `hitch-pr annotate <pr> <file>` with the last hand-off's annotations. Add the gofer's deployed URL to the description, and for a UI change upload its screenshot, as in `hitch-clerk`. Again after a push with a new screenshot.
 7. **Report** per Task:
    ```
@@ -121,14 +123,14 @@ The frontier is every Task whose Predecessors are all `Closed`. A batch is the f
     - A Predecessor gets a push: a `hitch-gofer` runs `git rebase --onto <new base> refs/hitch/<task-id>/base` and the checks; a conflict: a fresh mechanic resolves it. Then step 4's Reruns, and if the Predecessor's push itself hit a `full` trigger, tier `one` at least, with that push's diff as context. Feedback that changes the Design: name the ahead Tasks it hits, the user says rebuild or drop.
     - Predecessors close: the same rebase onto `origin/<default>`, then step 5 on.
     - Rebase a pushed PR only for a conflict, a Predecessor, or a change on `<default>` it needs. A rebase just to stay current reruns all its PR builds for nothing.
-11. **Wait**: run `hitch-pr wait <pr-id>...` in the background on every open PR. It exits on any status, draft, vote or comment change. Then, per changed PR:
+11. **Wait**: run `hitch-pr wait <pr-id>... T<task-id>...` in the background, `timeout` 7200000, on every open PR and every Predecessor that isn't yours and isn't `Closed` (another tower closes it). It exits on any status, draft, vote or comment change, or a Task's state change. Stopped by the timeout: `hitch-pr status` on the same IDs, handle what changed, restart it. A Predecessor `Closed`: recompute the frontier, go to step 1. Per changed PR:
     - New comments from others: one line each, plus a proposed reply or fix. Post and push nothing without the user's OK. Resolve threads only as in `hitch-clerk`: `fixed` once the fix is pushed, `wontFix` with the reason. A reply alone leaves the thread open.
     - Then `hitch-pr gate <pr>`:
-      - READY (the target branch's blocking policies pass, approvals and builds included, no negative vote, no unaddressed thread, no conflicts): complete the PR as in `hitch-clerk`. The user's approval of the workflow covers this. No need to ask.
+      - READY (the target branch's blocking policies pass, approvals and builds included, no negative vote, no unaddressed thread, no conflicts): § Before merge, then complete the PR, both as in `hitch-clerk`. The user's approval of the workflow covers this. No need to ask.
       - BLOCKED: show the blockers unless they're only "no approval yet", and keep waiting.
       - Only the approval missing: wait for it, as in `hitch-clerk` § Approval. Never bypass.
     - `completed`: claim it first, `mkdir -p ~/.local/state/hitch/after-merge && echo "tower $(date -u +%FT%TZ) PR <pr>" > ~/.local/state/hitch/after-merge/<task-id>`. A record already there: another session or `hitch-reaper` ran it, so show its `RESULT` and don't run it again. Then **After merge** as in `hitch-clerk`, and append `RESULT: pass` or `RESULT: fail <why>` to the record. Pass: close the Task, release the dev namespace, `git worktree remove <path>`, `git branch -d <branch>` (never force), `git update-ref -d` both `refs/hitch/<task-id>/*`. Recompute the frontier and go to step 1.
-    - `CONFLICTS` or `builds=red:<pipelines>` in the status: a fresh mechanic (rebase, or the failed pipeline's log), then push. `expired:<pipelines>`: re-queue them (`az repos pr policy queue`). A push isn't done until its builds are green.
-    - Restart the wait with the PRs still open.
+    - `CONFLICTS` or `builds=red:<pipelines>` in the status: a fresh mechanic (rebase, or the failed pipeline's log), then push. `expired:<pipelines>`, or red because the agent or infrastructure failed (once): re-queue them (`az repos pr policy queue`). A push isn't done until its builds are green.
+    - Restart the wait with the PRs and Predecessors still open. Never end a turn without it running while any are.
     - Every user message, whatever it's about, starts with `hitch-pr status <pr-id>...` on the Loop's open PRs: the user often merges on Azure themselves. A `completed` one goes through the step above before the reply.
 12. **Done**, per Story: once its Tasks are all `Closed`, close it as in `hitch-clerk`, run `hitch-janitor` in a `general-purpose` agent, model `opus`, effort `low` (`Follow ~/.claude/skills/hitch-janitor/SKILL.md for Story <id> in <repo path>.`), and report its findings. The Loop goes on with the other Stories.

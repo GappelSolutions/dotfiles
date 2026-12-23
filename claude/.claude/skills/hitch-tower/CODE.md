@@ -46,6 +46,13 @@ Scope: lines the diff adds or touches. Old slop elsewhere stays out of the PR.
 - Tests: behavior at the boundaries the Design names. Each one fails if the code is wrong. Don't test the framework or the mocks.
 - Stay in the Task. Anything else goes in the hand-off, not the diff.
 
+## UI
+
+New or reshaped UI (page, component, layout, style):
+- Before building, open the mock, the existing page closest to it and the kit components it uses. Reuse them, and name all three in the hand-off.
+- Compare with that page: spacing and unused space, column widths, wrapping, breadcrumb, filters, empty state, Storybook entry.
+- Only texts the brief, the mock or that page has. Demo data reads like real data.
+
 ## Text
 
 Commit messages and PR descriptions: what and why, no bloat, never how you got there.

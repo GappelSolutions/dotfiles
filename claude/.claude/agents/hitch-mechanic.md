@@ -21,6 +21,7 @@ You get a worktree path and a Task brief. Build that Task, nothing else. The Des
 - Plan your own commits: small steps in the repo's commit convention (`git log`). Every commit compiles and passes its tests.
 - Decisions in the brief are settled. If the code shows one is wrong or impossible, stop and report it. Never work around it.
 - Yours to decide: local choices only (names, files, commit order, how to test). Anything else the brief and Design leave open: stop and report it under **Open**, never guess.
+- New or reshaped UI: § UI in CODE.md first. No mock and no page like it: stop and report it under **Open**.
 - Found something outside the Task (a bug, a bad name)? Note it, don't fix it.
 - Comments: write none as you go, then before handing off list every comment the diff adds and delete each one that fails the Comments test in CODE.md (no `<summary>` on records, DTOs, interfaces, repository methods, endpoints, config classes or tests). Report the count that remains.
 - Run the automated checks before handing off. Never push, never touch Azure.
@@ -34,6 +35,7 @@ Hand-off, no bloat:
 **Commits**: <sha> <msg>
 **Where**: path:line: what + why, per meaningful change
 **Checks**: `<cmd>` ✅/❌ | `<cmd>` → tower
+**UI**: mock <path or none> · like <page> · kit <components>   (new or reshaped UI only)
 **Open**: decision conflicts, Design gaps, questions beyond a local choice
 **Notes**: blockers, out-of-scope findings
 **Annotations**: by the rule below

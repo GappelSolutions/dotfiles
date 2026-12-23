@@ -29,6 +29,7 @@ HITCH_SKILL = re.compile(r"Base directory for this skill: \S*/skills/(hitch-[\w-
 PR_REF = re.compile(r"hitch-pr (?:gate|annotate|stats) (\d{3,})|hitch-pr wait(?: -i \d+)?((?: \d{3,})+)|az repos pr \w+ --id (\d{3,})")
 POLL = re.compile(r"hitch-pr wait")
 DENIED = re.compile(r"doesn't want to proceed|Permission to use .* has been denied|user (rejected|denied)")
+REFUSED = re.compile(r"removal safety check denied this command")
 SEVERITY = re.compile(r"^\s*- \[(blocker|fix|nit|question)\]", re.M)
 
 
@@ -68,6 +69,7 @@ class Transcript:
         self.tool_calls = Counter()
         self.errors = 0
         self.denials = []
+        self.refusals = []
         self.loops = []
         self.streaks = []
         self.slow = []
@@ -173,6 +175,8 @@ class Transcript:
                         streak += 1
                         if DENIED.search(result):
                             self.denials.append((use_line, name, one_line(result, 100)))
+                        if REFUSED.search(result):
+                            self.refusals.append((use_line, name, one_line(str(args.get("command", "")), 160)))
                         if streak == ERROR_STREAK:
                             self.streaks.append((use_line, name, one_line(result, 120)))
                     else:
@@ -260,7 +264,8 @@ def report(sessions, since, until):
             f"- tool calls {calls} · errors {errors} ({errors / calls:.1%})" if calls else "- tool calls 0",
             f"- loops {sum(len(t.loops) for t in everything)} · error streaks {sum(len(t.streaks) for t in everything)}"
             f" · slow calls {sum(len(t.slow) for t in everything)} · rework files {sum(len(t.rework) for t in everything)}"
-            f" · denials {sum(len(t.denials) for t in everything)}", ""]
+            f" · denials {sum(len(t.denials) for t in everything)}"
+            f" · removal-check refusals {sum(len(t.refusals) for t in everything)}", ""]
 
     out += ["## Sessions", "",
             "| ref | start | project | skills | work | wall | cost | prompts | interrupts | compactions | calls | errors | agents |",
@@ -310,6 +315,8 @@ def report(sessions, since, until):
             out.append(f"- [rework] {t.key} {who} {f} edited ×{n}")
         for line, name, what in t.denials:
             out.append(f"- [denied] {t.key}:{line} {who} {name}: {what}")
+        for line, name, what in t.refusals:
+            out.append(f"- [refused] {t.key}:{line} {who} {name}: {what}")
         for line, trigger, tokens in t.compactions:
             out.append(f"- [compaction] {t.key}:{line} {who} {trigger} at {tokens} tokens")
         for line in t.interrupts:

@@ -36,7 +36,7 @@ Output: no bloat. Every claim cites a ref (`<file-key>:<line>`).
    - Comments: added per PR, over budget, tagged (`docstring→banned`, `history`, `banner`, ...) and `[-]` that fail the CODE.md test anyway.
    - Reviews: runs per tier (`none`/`one`/`full`, and reruns), fixes, dropped (skeptic false positives); at `full` found by `A+B`, `A` or `B` alone, and `referee` alone.
    - Cost: agent work time, main-session work time, $, compactions.
-   - Friction: tool error rate, loops, error streaks, slow calls, rework files, denials.
+   - Friction: tool error rate, loops, error streaks, slow calls, rework files, denials, removal-check refusals.
 6. **Report**:
 
    ```

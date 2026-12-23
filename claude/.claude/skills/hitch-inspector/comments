@@ -194,7 +194,7 @@ def flags(repo, sha, path, comment):
 def report(pr_id):
     pr = pr_json(pr_id)
     head = f"PR {pr_id} {pr['repository']['name']} {pr['status']} by={pr['createdBy']['displayName']}"
-    if "lastMergeCommit" not in pr:
+    if not pr.get("lastMergeCommit"):
         return [f"{head}: no merge commit ({pr.get('mergeStatus', 'unknown')}), skipped"]
     repo, (base, sha) = fetch(pr)
     files = added_comments(git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", "-M", base, sha))

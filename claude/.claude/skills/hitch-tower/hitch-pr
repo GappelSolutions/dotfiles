@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Azure DevOps PR checks for hitch-tower.
-#   hitch-pr wait [-i seconds] <pr-id>...  block until one PR changes (status,
-#       draft, votes, comments, pushes, conflicts, builds), print the changed lines. Run it in the
+#   hitch-pr wait [-i seconds] <pr-id>... T<task-id>...  block until one PR changes (status,
+#       draft, votes, comments, pushes, conflicts, builds) or one Task's state, print the changed lines. Run it in the
 #       background: the harness wakes the session when it exits. Failed polls
 #       (VPN down, token expired) are retried.
-#   hitch-pr status <pr-id>...  one line per PR, as wait prints them.
+#   hitch-pr status <pr-id>... T<task-id>...  one line each, as wait prints them.
 #   hitch-pr gate <pr-id>  exit 0 and "READY" when the PR may be merged (its blocking policies decide on approvals and builds)
 #       automatically, else exit 1 and list every blocker.
 #   hitch-pr annotate <pr-id> <file>  one annotation thread per line of
@@ -43,6 +43,11 @@ builds() {
 
 state() {
   local pr comments builds
+  if [[ $1 == T* ]]; then
+    pr=$(az boards work-item show --id "${1#T}" --only-show-errors --query 'fields."System.State"' -o tsv) || return 1
+    echo "TASK ${1#T} $pr"
+    return
+  fi
   pr=$(pr_json "$1") || return 1
   builds=$(builds "$1") || return 1
   comments=$(pr_api "$pr" "$1" threads |
@@ -143,7 +148,7 @@ stats() {
 }
 
 usage() {
-  echo "usage: hitch-pr wait [-i seconds] <pr-id>... | status <pr-id>... | gate <pr-id> | annotate <pr-id> <file> | stats <pr-id>..." >&2
+  echo "usage: hitch-pr wait [-i seconds] <pr-id>... T<task-id>... | status <pr-id>... T<task-id>... | gate <pr-id> | annotate <pr-id> <file> | stats <pr-id>..." >&2
   exit 2
 }
 
