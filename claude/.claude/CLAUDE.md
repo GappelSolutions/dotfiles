@@ -5,8 +5,16 @@ When a step doesn't need my input, keep going. Put status notes in the same mess
 - Ambiguous target, scope or option: restate how you read it in one line, then go on.
 - Before "done": run it the way I will (real model/API call, page rendered where I see it, reachable from T3/Windows) and say what ran. Tests alone aren't done.
 - Long sessions: keep my open asks in a scratchpad file (it survives compaction); before "done", mark each done or not.
-- No bloat: keywords, bullets, one line per fact.
+- No bloat, no exceptions (chat, docs, comments, configs): keywords, bullets, one line per fact.
 - No AI attribution in commits, PRs or comments.
+
+# Bash
+
+Claude Code's removal check refuses commands it can't parse, even without an `rm`:
+
+- No zsh expansion flags (`${(f)x}`, `${(@f)x}`, `${(P)v}`): always refused. Lines: `printf '%s\n' "$x" | while read -r l; do …; done`.
+- `rm`: full literal path or `"${VAR:?}"/…`, no relative glob after a `cd`, not inside `sh -c`.
+- Refused with an `rm` in it: use the rewrite the warning suggests, else leave it and tell me. Never work around it.
 
 # Dotfiles
 
