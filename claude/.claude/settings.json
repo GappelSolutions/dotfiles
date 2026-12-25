@@ -1,7 +1,7 @@
 {
   "model": "opus",
   "effortLevel": "high",
-  "autoCompactWindow": 200000,
+  "autoCompactWindow": 400000,
   "cleanupPeriodDays": 90,
   "statusLine": {
     "type": "command",
