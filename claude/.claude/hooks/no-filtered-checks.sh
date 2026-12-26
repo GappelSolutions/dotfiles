@@ -13,7 +13,7 @@ cmd=${cmd//2>&1/}
 cmd=${cmd//&>/>}
 cmd=${cmd//|&/|}
 
-pos='(^|[;&|(]|\btimeout +[0-9]+[smh]? +)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+ +)*'
+pos='(^|[;&|(]|\btimeout +[0-9]+[smh]? +|\bokd-run +)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+ +)*'
 check='(dotnet +(test|build)|(bunx?|npx|pnpm|yarn|npm)( +--bun)?( +(run|exec))?( +nx)? +[a-z:-]*(test|build|lint|typecheck|affected|e2e)|nx +(test|build|lint|affected|run|run-many|e2e)|cargo +(test|build|check|clippy)|go +(test|build|vet)|pytest|vitest|jest|tsc|ng +(test|build|lint))\b'
 filter='\|[[:space:]]*(head|tail|grep|egrep|fgrep|rg|sed|awk|less|more)\b'
 

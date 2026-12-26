@@ -6,6 +6,7 @@
     ./p-backup.nix
     ./hitch-reaper.nix
     ./hitch-graph.nix
+    ./okd-run.nix
     ./rex.nix
     ./llm-proxy.nix
     ./t3-tunnels.nix
