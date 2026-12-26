@@ -32,6 +32,8 @@ let
     log_file="$HOME/.cache/windows-rdp.log"
     compose_args=(-f "$compose_file")
     usb_requested=0
+    # Stable name: replugged while the VM holds ttyUSB0, the adapter comes back as ttyUSB1.
+    carelink_dev=/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0
 
     mkdir -p "$user_config_dir" "$(${pkgs.coreutils}/bin/dirname "$log_file")"
     if [ ! -e "$env_file" ]; then
@@ -64,9 +66,10 @@ let
 
     if [ "''${1:-}" = "--usb" ]; then
       usb_requested=1
-      while [ ! -e /dev/ttyUSB0 ]; do
-        log "CareLink adapter is missing at /dev/ttyUSB0"
+      while [ ! -e "$carelink_dev" ]; do
+        log "CareLink adapter is missing at $carelink_dev"
         if [ ! -t 0 ]; then
+          ${pkgs.libnotify}/bin/notify-send -a Windows -u critical "Windows VM" "CareLink adapter not found. Plug it in and try again, or start plain Windows." || true
           exit 1
         fi
 
@@ -103,7 +106,7 @@ let
     fi
 
     container_running="$("${pkgs.docker}/bin/docker" inspect -f '{{.State.Running}}' nix-windows 2>/dev/null || true)"
-    container_has_usb="$("${pkgs.docker}/bin/docker" inspect -f '{{range .HostConfig.Devices}}{{println .PathOnHost}}{{end}}{{range .Config.Env}}{{println .}}{{end}}' nix-windows 2>/dev/null | ${pkgs.gnugrep}/bin/grep -Eq '^/dev/ttyUSB0$|^ARGUMENTS=.*usb-serial' && printf yes || true)"
+    container_has_usb="$("${pkgs.docker}/bin/docker" inspect -f '{{range .HostConfig.Devices}}{{println .PathOnHost}}{{end}}{{range .Config.Env}}{{println .}}{{end}}' nix-windows 2>/dev/null | ${pkgs.gnugrep}/bin/grep -Eq '^/dev/ttyUSB0$|^/dev/serial/by-id/.*fa245e596e45ec11ad72d7e6461fcfc8|^ARGUMENTS=.*usb-serial' && printf yes || true)"
     if [ "$usb_requested" = 1 ] && [ "$container_running" = true ] && [ "$container_has_usb" != yes ]; then
       log "existing Windows VM lacks CareLink USB; recreating"
       "${pkgs.docker}/bin/docker" rm -f nix-windows

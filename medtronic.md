@@ -42,7 +42,7 @@ Use QEMU `usb-serial` backed by the Linux host serial device instead:
 environment:
   ARGUMENTS: "-rtc base=localtime,clock=host,driftfix=slew -chardev serial,id=medtronic,path=/dev/ttyUSB0 -device usb-serial,chardev=medtronic,serial=fa245e596e45ec11ad72d7e6461fcfc8"
 devices:
-  - /dev/ttyUSB0:/dev/ttyUSB0
+  - /dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0:/dev/ttyUSB0
 ```
 
 Actual file on the host:
@@ -67,7 +67,7 @@ winup
 cgpp-windows start --no-rdp
 ```
 
-Start with CareLink serial passthrough only after the adapter exists as `/dev/ttyUSB0`:
+Start with CareLink serial passthrough only after the adapter exists under `/dev/serial/by-id/` (any `ttyUSBn`):
 
 ```sh
 winusb
@@ -143,7 +143,7 @@ lsusb | rg '10c4|ea60|Silicon'
 winrdp-usb
 ```
 
-If `/dev/ttyUSB0` is missing, unplug and replug the Blue Adapter, then start the VM again.
+If the adapter is missing from `/dev/serial/by-id/`, unplug and replug the Blue Adapter, then start the VM again.
 
 Inside Windows, verify:
 

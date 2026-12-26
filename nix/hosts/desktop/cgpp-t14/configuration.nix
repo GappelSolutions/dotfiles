@@ -21,6 +21,9 @@ in
 
   networking.hostName = "cgpp-t14-nix";
 
+  # Lets cgpp manage `tailscale serve` without sudo (T3 Code is served on the tailnet over HTTPS).
+  services.tailscale.extraSetFlags = [ "--operator=cgpp" ];
+
   users.users.cgpp = {
     isNormalUser = true;
     initialPassword = "ASDQWEasdqweASDQWE123";
@@ -36,7 +39,9 @@ in
       "dialout"
     ];
     shell = pkgs.zsh;
-    openssh.authorizedKeys.keys = sshKeys.cgpp;
+    openssh.authorizedKeys.keys = sshKeys.cgpp ++ [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHflEu2znFC9TVaJ4dfVGzNZF0k/qmFWgJMYaIVCBe3r cgpp@wsl-box"
+    ];
   };
 
   users.users.wife = {

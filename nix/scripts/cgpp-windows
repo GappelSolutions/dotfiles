@@ -121,7 +121,7 @@ services:
     environment:
       ARGUMENTS: "-rtc base=localtime,clock=host,driftfix=slew -chardev serial,id=medtronic,path=/dev/ttyUSB0 -device usb-serial,chardev=medtronic,serial=fa245e596e45ec11ad72d7e6461fcfc8"
     devices:
-      - /dev/ttyUSB0:/dev/ttyUSB0
+      - /dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0:/dev/ttyUSB0
 EOF
   fi
 
@@ -230,8 +230,8 @@ start_windows() {
   [ ! -L "$storage/data.img" ] || die "$storage/data.img is a symlink; run restore again"
   [ -f "$storage/windows.boot" ] || printf 'windows\n' >"$storage/windows.boot"
 
-  if [ "$USB" = 1 ] && [ ! -e /dev/ttyUSB0 ]; then
-    die "USB mode requested but /dev/ttyUSB0 is missing"
+  if [ "$USB" = 1 ] && [ ! -e /dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0 ]; then
+    die "USB mode requested but CareLink adapter (/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0) is missing"
   fi
 
   rm -f "$storage/tmp/win11x64.iso"

@@ -40,6 +40,8 @@
       log_file="$HOME/.cache/windows-rdp.log"
       compose_args=(--env-file "$env_file" -f "$compose_file")
       usb_requested=0
+      # Stable name: replugged while the VM holds ttyUSB0, the adapter comes back as ttyUSB1.
+      carelink_dev=/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_fa245e596e45ec11ad72d7e6461fcfc8-if00-port0
 
       mkdir -p "$(${pkgs.coreutils}/bin/dirname "$log_file")"
       if [ -t 1 ]; then
@@ -64,11 +66,21 @@
       }
       trap on_exit EXIT
 
+      # One launcher at a time: a second RDP client kicks the first off the single Windows
+      # session, and whichever exits first tears the VM down under the other.
+      exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/windows-rdp.lock"
+      if ! ${pkgs.util-linux}/bin/flock -n 9; then
+        log "launcher already running; not starting another"
+        ${pkgs.libnotify}/bin/notify-send -a Windows "Windows VM" "Already starting, the window opens once Windows has booted." || true
+        exit 0
+      fi
+
       if [ "''${1:-}" = "--usb" ]; then
         usb_requested=1
-        while [ ! -e /dev/ttyUSB0 ]; do
-          log "CareLink adapter is missing at /dev/ttyUSB0"
+        while [ ! -e "$carelink_dev" ]; do
+          log "CareLink adapter is missing at $carelink_dev"
           if [ ! -t 0 ]; then
+            ${pkgs.libnotify}/bin/notify-send -a Windows -u critical "Windows VM" "CareLink adapter not found. Plug it in and try again, or start plain Windows." || true
             exit 1
           fi
 
@@ -105,7 +117,7 @@
       fi
 
       container_running="$("${pkgs.docker}/bin/docker" inspect -f '{{.State.Running}}' nix-windows 2>/dev/null || true)"
-      container_has_usb="$("${pkgs.docker}/bin/docker" inspect -f '{{range .HostConfig.Devices}}{{println .PathOnHost}}{{end}}{{range .Config.Env}}{{println .}}{{end}}' nix-windows 2>/dev/null | ${pkgs.gnugrep}/bin/grep -Eq '^/dev/ttyUSB0$|^ARGUMENTS=.*usb-serial' && printf yes || true)"
+      container_has_usb="$("${pkgs.docker}/bin/docker" inspect -f '{{range .HostConfig.Devices}}{{println .PathOnHost}}{{end}}{{range .Config.Env}}{{println .}}{{end}}' nix-windows 2>/dev/null | ${pkgs.gnugrep}/bin/grep -Eq '^/dev/ttyUSB0$|^/dev/serial/by-id/.*fa245e596e45ec11ad72d7e6461fcfc8|^ARGUMENTS=.*usb-serial' && printf yes || true)"
       if [ "$usb_requested" = 1 ] && [ "$container_running" = true ] && [ "$container_has_usb" != yes ]; then
         log "existing Windows VM lacks CareLink USB; recreating"
         "${pkgs.docker}/bin/docker" rm -f nix-windows
@@ -116,6 +128,7 @@
         log "container already running; reusing it"
       else
         log "starting Docker container"
+        ${pkgs.libnotify}/bin/notify-send -a Windows "Windows VM" "Booting Windows, the window opens in 1-2 minutes." || true
         "${pkgs.docker}/bin/docker" compose "''${compose_args[@]}" up -d
       fi
 
@@ -160,11 +173,23 @@
       user="''${WINDOWS_USERNAME:-cgpp}"
       password="''${WINDOWS_PASSWORD:-admin}"
 
-      log "opening RDP session"
-      set +e
-      ${pkgs.freerdp}/bin/xfreerdp /u:"$user" /p:"$password" /v:127.0.0.1:3389 -grab-keyboard /sound /microphone /clipboard /cert:ignore /title:"Windows VM" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen $rdp_scale
-      rdp_status=$?
-      set -e
+      # "Windows started successfully" fires once the guest is on the network, well before RDP
+      # accepts logons, so the first attempts can be reset. Retry early failures instead of
+      # treating them as the user closing the session.
+      rdp_deadline=$((SECONDS + 300))
+      while :; do
+        log "opening RDP session"
+        rdp_started=$SECONDS
+        set +e
+        ${pkgs.freerdp}/bin/xfreerdp /u:"$user" /p:"$password" /v:127.0.0.1:3389 -grab-keyboard /sound /microphone /clipboard /cert:ignore /title:"Windows VM" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen $rdp_scale
+        rdp_status=$?
+        set -e
+        if [ "$rdp_status" = 0 ] || (( SECONDS - rdp_started >= 60 || SECONDS >= rdp_deadline )); then
+          break
+        fi
+        log "RDP failed after $((SECONDS - rdp_started))s with exit code $rdp_status; Windows is still booting, retrying"
+        ${pkgs.coreutils}/bin/sleep 5
+      done
       log "RDP session closed with exit code $rdp_status; stopping Windows VM"
       ${pkgs.docker}/bin/docker rm -f nix-windows >/dev/null 2>&1 || true
     '';
