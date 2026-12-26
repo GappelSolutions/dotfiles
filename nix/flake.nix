@@ -232,6 +232,13 @@
         ];
       };
 
+      # T3 Code servers outside this flake (the home compute VM, the work agents VM)
+      homeConfigurations.headless = home-manager.lib.homeManagerConfiguration {
+        pkgs = linuxPkgs;
+        extraSpecialArgs = { inherit inputs; };
+        modules = [ ./hosts/headless/home.nix ];
+      };
+
       nixosConfigurations.cgpp-t14-nix = desktopSystem { };
       nixosConfigurations.cgpp-t14-nix-lite =
         desktopSystem { enableCaelestia = false; };

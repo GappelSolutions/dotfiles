@@ -8,6 +8,7 @@
     ./hitch-graph.nix
     ./rex.nix
     ./llm-proxy.nix
+    ./t3-tunnels.nix
   ];
 
   # T3 Code runs every agent session (and the builds it starts) in this slice

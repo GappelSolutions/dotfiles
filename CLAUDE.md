@@ -29,6 +29,7 @@ Fresh Mac: `curl -fsSL https://raw.githubusercontent.com/GappelSolutions/dotfile
 | MacBook | `darwinConfigurations.Christians-MacBook-Pro` | nix-darwin + Homebrew |
 | WSL (Windows laptop) | `nixosConfigurations.wsl` | NixOS-WSL; Windows side via `win-host/` (Rex, komorebi, pwsh); `rex` drives the Windows Rex app (`scripts/rex-wsl`, skill `rex`) |
 | ThinkPad T14 | `nixosConfigurations.cgpp-t14-nix` (`-lite`: no Caelestia) | Hyprland desktop, users `cgpp` + `wife`; `cgpp-t14-recovery` / `cgpp-recovery-iso` for recovery |
+| T3 Code servers | `homeConfigurations.headless` | home only: the system lives in another repo; linked to WSL's T3 through `hosts/wsl/t3-tunnels.nix` |
 | dev | `nixosConfigurations.dev` | headless server (servers like vm-hitch live in NOVA/Infra, the Watcher box in Watcher_GDM) |
 
 Shared files must work on every host that deploys them. Host-specific bits go in the host module,
