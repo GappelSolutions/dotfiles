@@ -9,6 +9,7 @@ local jumplist = require('config.jumplist')
 local telescope = require('config.telescope')
 local yazi = require('config.yazi')
 local worktree = require('config.worktree')
+local prmap = require('config.prmap')
 
 local n, i, v, cmd = util.n, util.i, util.v, util.cmd
 local function map(modes, lhs, rhs)
@@ -33,6 +34,9 @@ map({ n, v }, 'P', clipboard.put('<vis-put-before>'))
 for key, action in pairs({ h = 'prev', k = 'prev', j = 'next', l = 'next', w = 'next' }) do
 	map(n, '<C-w><C-' .. key .. '>', '<vis-window-' .. action .. '>')
 end
+-- splits always side by side: :split would stack every window
+map(n, '<C-w>s', cmd('vsplit'))
+map(n, '<C-w><C-s>', cmd('vsplit'))
 
 -- visual < and > keep the selection already (nvim's <gv); with several cursors one
 -- < or > shifts each cursor's line, a single cursor still takes a motion
@@ -80,6 +84,10 @@ map(n, ' gb', cmd('!LESS=R git -c pager.blame="delta --paging=always" blame -- "
 map(n, ' gf', cmd('!lazygit -f "$vis_filepath"'))
 map(n, ' o', worktree.pick)
 
+-- PR map (hitch-focus): blocks of this branch's PR, any PR's
+map(n, ' m', prmap.pick)
+map(n, ' M', prmap.pick_map)
+
 -- LSP Mappings
 map(n, ' pe', diagnostics.pick)
 map(n, ']d', cmd('lspc-next-diagnostic'))
@@ -89,6 +97,11 @@ map(n, ' PR', jumplist.lsp('lspc-references'))
 map(n, ' pd', jumplist.lsp('lspc-definition'))
 map(n, ' PD', jumplist.lsp('lspc-definition'))
 map(n, ' pi', jumplist.lsp('lspc-implementation'))
+-- vis-lspc's own nvim-style keys, through the jumplist and its wait for a starting server
+map(n, 'gd', jumplist.lsp('lspc-definition'))
+map(n, 'gD', jumplist.lsp('lspc-declaration'))
+map(n, 'gr', jumplist.lsp('lspc-references'))
+map(n, 'gi', jumplist.lsp('lspc-implementation'))
 map(n, ' r', ':lspc-rename ')
 map(n, ' h', cmd('lspc-hover'))
 map(n, ' e', cmd('lspc-show-diagnostics'))

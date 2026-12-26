@@ -314,9 +314,9 @@ fn now() -> u64 {
 
 // ── clipboard ───────────────────────────────────────────────────────────────────────────────────
 
-/// zellij-copy (nix/scripts) knows every host's clipboard; OSC 52 covers SSH and headless hosts.
+/// clip-copy (nix/scripts) knows every host's clipboard; OSC 52 covers SSH and headless hosts.
 fn copy(text: &str) {
-    let piped = Command::new("zellij-copy")
+    let piped = Command::new("clip-copy")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

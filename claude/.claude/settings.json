@@ -1,7 +1,7 @@
 {
   "model": "opus",
-  "effortLevel": "low",
-  "autoCompactWindow": 200000,
+  "effortLevel": "high",
+  "autoCompactWindow": 400000,
   "cleanupPeriodDays": 90,
   "statusLine": {
     "type": "command",
@@ -11,11 +11,27 @@
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
     "csharp-lsp@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true
+    "frontend-design@claude-plugins-official": true,
+    "diagram-design@diagram-design": true
+  },
+  "extraKnownMarketplaces": {
+    "diagram-design": {
+      "source": {
+        "source": "github",
+        "repo": "cathrynlavery/diagram-design",
+        "ref": "8a6398c954b61fd98e0a7cfbd4f384ec10e1b7d6"
+      }
+    }
   },
   "permissions": {
     "deny": [
-      "Skill(skill:deep-research)"
+      "Skill(skill:deep-research)",
+      "Artifact",
+      "ArtifactComments",
+      "ArtifactData",
+      "Skill(skill:artifact-design)",
+      "Skill(skill:artifact-capabilities)",
+      "Skill(skill:artifact-diagramming)"
     ]
   },
   "hooks": {

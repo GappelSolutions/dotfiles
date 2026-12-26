@@ -1,7 +1,0 @@
-layout {
-    pane borderless=true {
-        command "bash"
-        args "-lc" "while true; do zellij-welcome; sleep 0.2; done"
-    }
-}
-session_serialization false

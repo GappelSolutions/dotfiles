@@ -6,11 +6,10 @@
     "lazygit/config.yml".source = ../../../lazygit/.config/lazygit/config.yml;
     "k9s".source = ../../../k9s/.config/k9s;
     "yazi".source = ../../../yazi/.config/yazi;
-    "zellij".source = ../../../zellij/.config/zellij;
   };
 
-  home.file.".local/bin/zellij-copy" = {
-    source = ../../scripts/zellij-copy;
+  home.file.".local/bin/clip-copy" = {
+    source = ../../scripts/clip-copy;
     executable = true;
   };
 

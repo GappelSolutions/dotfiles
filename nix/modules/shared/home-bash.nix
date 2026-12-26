@@ -22,7 +22,6 @@
       rb = "sudo nixos-rebuild switch --option warn-dirty false --flake ~/dev/misc/dotfiles/nix";
       rollback = "sudo nixos-rebuild switch --rollback";
       sz = "source ~/.bashrc";
-      zel = "zellij attach welcome || zellij --session welcome --new-session-with-layout welcome-custom";
     };
     initExtra = ''
       # Agents (Claude Code's Bash) get GNU ls: eza rejects flags like -t.

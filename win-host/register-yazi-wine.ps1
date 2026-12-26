@@ -1,6 +1,6 @@
-# Makes Win+E (and the taskbar's File Explorer button) open yazi in a full-width Rio tile instead
-# of Explorer. Per user, no admin. Explorer itself, its folder windows and "Open folder" from other
-# apps stay as they are.
+# Makes Win+E (and the taskbar's File Explorer button) open yazi maximized in a Rex app of its
+# own instead of Explorer. Per user, no admin. Explorer itself, its folder windows and "Open
+# folder" from other apps stay as they are.
 #
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File win-host\register-yazi-wine.ps1
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File win-host\register-yazi-wine.ps1 -Undo
@@ -12,7 +12,7 @@ param([switch]$Undo)
 $ErrorActionPreference = 'Stop'
 
 $key = 'Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}'
-$rio = 'C:\Program Files\Rio\rio.exe'
+$rex = "$env:LOCALAPPDATA\Superlogical\Rex\rex.exe"
 
 if ($Undo) {
   [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($key, $false)
@@ -22,9 +22,9 @@ if ($Undo) {
 
 $launcher = "$env:USERPROFILE\.local\bin\yazi-wide.ps1"
 $pwsh = "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe"
-foreach ($f in $rio, $launcher, $pwsh) { if (-not (Test-Path $f)) { throw "$f is missing" } }
+foreach ($f in $rex, $launcher, $pwsh) { if (-not (Test-Path $f)) { throw "$f is missing" } }
 $cmd = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("$key\shell\opennewwindow\command")
-# yazi-wide.ps1 tiles the window (full width, bottom third); conhost --headless hides pwsh's
+# yazi-wide.ps1 starts Rex and waits for yazi to quit; conhost --headless hides pwsh's
 # console. ExpandString: the %VARS% are resolved when the shell runs it.
 $cmd.SetValue('', 'conhost.exe --headless "%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe" -NoProfile -NonInteractive -File "%USERPROFILE%\.local\bin\yazi-wide.ps1"', 'ExpandString')
 $cmd.SetValue('DelegateExecute', '')

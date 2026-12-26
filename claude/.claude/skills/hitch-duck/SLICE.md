@@ -8,6 +8,7 @@ Turn the approved Design into Tasks under the Story: one Task per slice, one PR 
 - Size: reviewable in one sitting (≤ 15 annotations, see `hitch-clerk`), and doable in one fresh `hitch-mechanic` context.
 - Prefactor first ("make the change easy, then make the easy change"). Prefactor Tasks block the rest.
 - A wide mechanical change (rename, retype across the codebase) is split as expand → migrate batches → contract, each part its own Task.
+- Every Task merges alone into the integration branch without breaking it: no build, migration or page that needs a later Task.
 - Blockers are real gates only. Maximize what can run in parallel.
 - Title: the slice's outcome, verb first, ≤60 chars. Description: 1–2 lines of scope. No steps and no decisions: the Design stays on the Story.
 - Checks for each Task:

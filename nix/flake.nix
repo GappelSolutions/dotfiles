@@ -3,6 +3,9 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Only the .NET SDKs (home-packages.nix): it moves ahead of nixpkgs, which stays on a
+    # revision the vis patches (home-vis.nix) still build against. Drop it once nixpkgs catches up.
+    nixpkgs-dotnet.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   nixos-wsl.url = "github:nix-community/NixOS-WSL"; nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-darwin = {
@@ -39,6 +42,12 @@
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Linux Rex client for `rex -S` from WSL (hosts/wsl/rex.nix). Preview: the Windows app's channel.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, nix-darwin, home-manager, agenix, disko, ... }:
@@ -54,16 +63,33 @@
         opencode = final.callPackage ./pkgs/opencode/package.nix { };
       };
 
+      # GdmUi's CI pins bun (src/GdmUi/infrastructure/azure-pipelines.yml bunVersion), and bun
+      # versions hoist bun.lock differently; nixpkgs lags behind, so match CI here.
+      bunOverlay = final: prev: {
+        bun = prev.bun.overrideAttrs (_old: rec {
+          version = "1.4.5";
+          src = final.fetchurl {
+            url = "https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-${
+              { x86_64-linux = "linux-x64"; aarch64-darwin = "darwin-aarch64"; }.${final.stdenv.hostPlatform.system}
+            }.zip";
+            hash = {
+              x86_64-linux = "sha256-lFWbO1KJlaSUUvnyQEzsdPLv19BuCgAKjNIUsCw2Zus=";
+              aarch64-darwin = "sha256-tda8LhPK8U5XyJZh6J79Bz/xYWW0G/5DiCYWQQYJzRA=";
+            }.${final.stdenv.hostPlatform.system};
+          };
+        });
+      };
+
       darwinPkgs = import nixpkgs {
         system = darwinSystem;
         config.allowUnfree = true;
-        overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ];
+        overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ];
       };
 
       linuxPkgs = import nixpkgs {
         system = linuxSystem;
         config.allowUnfree = true;
-        overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ];
+        overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ];
       };
 
       mkLinuxScript = name: path: linuxPkgs.writeShellApplication {
@@ -95,7 +121,7 @@
           system = linuxSystem;
           specialArgs = { inherit inputs; };
           modules = [
-            { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+            { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
             ./hosts/desktop/cgpp-t14/configuration.nix
             home-manager.nixosModules.home-manager
             {
@@ -121,7 +147,7 @@
           system = linuxSystem;
           specialArgs = { inherit inputs; };
           modules = [
-            { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+            { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
             disko.nixosModules.disko
             ./disko/cgpp-t14.nix
             ./hosts/desktop/cgpp-t14/recovery-configuration.nix
@@ -166,7 +192,7 @@
         system = darwinSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           ./hosts/macbook/darwin.nix
           agenix.darwinModules.default
           home-manager.darwinModules.home-manager
@@ -186,7 +212,7 @@
         system = linuxSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           ./hosts/dev/configuration.nix
           home-manager.nixosModules.home-manager
           {
@@ -201,61 +227,11 @@
         ];
       };
 
-      nixosConfigurations.minix = nixpkgs.lib.nixosSystem {
-        system = linuxSystem;
-        specialArgs = { inherit inputs; };
-        modules = [
-          { nixpkgs.overlays = [ inputs.claude-code-nix.overlays.default ]; }
-          ./hosts/minix/configuration.nix
-          home-manager.nixosModules.home-manager
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "hm-backup";
-              extraSpecialArgs = { inherit inputs; };
-              users.cga = import ./hosts/minix/home.nix;
-            };
-          }
-        ];
-      };
-
-      nixosConfigurations.minix-iso = nixpkgs.lib.nixosSystem {
-        system = linuxSystem;
-        specialArgs = { inherit inputs; };
-        modules = [
-          { nixpkgs.overlays = [ inputs.claude-code-nix.overlays.default ]; }
-          ./hosts/minix/iso.nix
-          home-manager.nixosModules.home-manager
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "hm-backup";
-              extraSpecialArgs = { inherit inputs; };
-              users.cga = import ./hosts/minix/home.nix;
-            };
-          }
-        ];
-      };
-
-      nixosConfigurations.nix-cc = nixpkgs.lib.nixosSystem {
-        system = linuxSystem;
-        specialArgs = { inherit inputs; };
-        modules = [
-          { nixpkgs.overlays = [ inputs.claude-code-nix.overlays.default ]; }
-          ./hosts/nix-cc/configuration.nix
-          home-manager.nixosModules.home-manager
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "hm-backup";
-              extraSpecialArgs = { inherit inputs; };
-              users.cga = import ./hosts/nix-cc/home.nix;
-            };
-          }
-        ];
+      # T3 Code servers outside this flake (the home compute VM, the work agents VM)
+      homeConfigurations.headless = home-manager.lib.homeManagerConfiguration {
+        pkgs = linuxPkgs;
+        extraSpecialArgs = { inherit inputs; };
+        modules = [ ./hosts/headless/home.nix ];
       };
 
       nixosConfigurations.cgpp-t14-nix = desktopSystem { };
@@ -300,7 +276,7 @@
         system = linuxSystem;
         specialArgs = { inherit inputs; };
         modules = [
-          { nixpkgs.overlays = [ codexOverlay opencodeOverlay inputs.claude-code-nix.overlays.default ]; }
+          { nixpkgs.overlays = [ codexOverlay opencodeOverlay bunOverlay inputs.claude-code-nix.overlays.default ]; }
           inputs.nixos-wsl.nixosModules.default
           agenix.nixosModules.default
           ./hosts/wsl/configuration.nix

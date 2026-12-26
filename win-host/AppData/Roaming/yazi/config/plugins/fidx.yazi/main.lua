@@ -9,7 +9,9 @@ local function sh_quote(s)
 	if (os.getenv("SHELL") or "") ~= "" then
 		return "'" .. s:gsub("'", "'\\''") .. "'"
 	end
-	return '"' .. s .. '"' -- fzf falls back to cmd.exe when $SHELL is unset
+	-- fzf falls back to cmd.exe when $SHELL is unset. Trailing backslashes double: a drive root's
+	-- "P:\" would reach the exe as P:" (\" is an escaped quote to its argv parser)
+	return '"' .. s:gsub("\\+$", "%0%0") .. '"'
 end
 
 -- path separators become \x5c: Git Bash collapses "\\" in argv handed to native exes
@@ -49,6 +51,9 @@ function M:entry()
 		})
 		:env("FZF_DEFAULT_COMMAND", source)
 		:cwd(path)
+		-- the console, explicitly: given anything else (as under Rex) fzf reads that instead of
+		-- running FZF_DEFAULT_COMMAND and lists nothing
+		:stdin(Command.INHERIT)
 		:stdout(Command.PIPED)
 		:spawn()
 	if not child then

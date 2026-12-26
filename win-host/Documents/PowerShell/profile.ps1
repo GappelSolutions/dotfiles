@@ -3,9 +3,6 @@ Import-Module PSReadLine
 # atuin
 Invoke-Expression (& { (atuin init powershell | Out-String) })
 
-# zoxide
-Invoke-Expression (& { (zoxide init powershell | Out-String) })
-
 # fzf keybindings (ctrl+r history, ctrl+t files)
 Import-Module PSFzf
 Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
@@ -68,3 +65,7 @@ function global:prompt {
 
     "`n $esc[34m${bubbleLeft}$esc[44m$esc[30m $hostIcon $esc[42m$esc[34m${bubbleRight}$esc[30m  $path $esc[0m$gitInfo`n $esc[34m╰─❯$esc[0m "
 }
+
+# zoxide — must stay AFTER the prompt function: it wraps $function:prompt to
+# record directories, so redefining prompt later silently disables tracking.
+Invoke-Expression (& { (zoxide init powershell | Out-String) })

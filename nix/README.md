@@ -230,8 +230,7 @@ darwin-rebuild switch --generation 42
 ├── nvim/
 ├── alacritty/
 ├── lazygit/
-├── yazi/
-└── zellij/
+└── yazi/
 
 ~/.aerospace.toml       # Symlinked by home-manager
 ```

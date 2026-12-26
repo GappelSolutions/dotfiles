@@ -60,18 +60,15 @@ format_duration() {
 
 DUR_FMT=$(format_duration $DURATION)
 
-# 5h / weekly usage % via OAuth usage API, cached to avoid a network call per render
+# 5h / weekly usage % (usage-fetch.sh: llm-proxy pool or own account), cached to avoid a network call per render
 CACHE_FILE="/tmp/.claude-usage-cache-$(id -u)"
 CACHE_TTL=300
 USAGE_JSON=""
 if [ -f "$CACHE_FILE" ] && [ $(( $(date +%s) - $(stat -c %Y "$CACHE_FILE" 2>/dev/null || echo 0) )) -lt "$CACHE_TTL" ]; then
     USAGE_JSON=$(cat "$CACHE_FILE")
 else
-    TOKEN=$(jq -r '.claudeAiOauth.accessToken // empty' ~/.claude/.credentials.json 2>/dev/null)
-    if [ -n "$TOKEN" ]; then
-        USAGE_JSON=$(curl -s --max-time 2 -H "Authorization: Bearer $TOKEN" -H "anthropic-beta: oauth-2025-04-20" "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
-        [ -n "$USAGE_JSON" ] && echo "$USAGE_JSON" > "$CACHE_FILE"
-    fi
+    USAGE_JSON=$(~/.claude/usage-fetch.sh)
+    [ -n "$USAGE_JSON" ] && echo "$USAGE_JSON" > "$CACHE_FILE"
 fi
 FIVE_H=$(echo "$USAGE_JSON" | jq -r '.five_hour.utilization // empty' 2>/dev/null)
 WEEK=$(echo "$USAGE_JSON" | jq -r '.seven_day.utilization // empty' 2>/dev/null)

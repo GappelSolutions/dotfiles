@@ -1,0 +1,75 @@
+<!-- Canvas zoom for big inline SVGs. Paste before </body>; wrap each SVG (it needs a viewBox) in
+     <div class="zoomable">. Ctrl/Cmd + wheel or pinch zooms at the pointer, drag pans, double-click
+     or Fit resets. A plain wheel still scrolls the page. Zooming rewrites the viewBox, so text stays
+     sharp. Colours follow --zoom-bg/--zoom-fg/--zoom-line if the page sets them. -->
+<style>
+  .zoomable { position: relative; overflow: hidden; }
+  .zoomable > svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 110px); touch-action: none; user-select: none; }
+  .zoomable.zoomed > svg { cursor: grab; }
+  .zoomable.dragging > svg { cursor: grabbing; }
+  .zoom-ui { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center;
+    font: 12px system-ui, sans-serif; color: var(--zoom-fg, CanvasText); background: var(--zoom-bg, Canvas);
+    border: 1px solid var(--zoom-line, GrayText); border-radius: 6px; padding: 3px 4px 3px 8px; opacity: .55; transition: opacity .15s; }
+  .zoomable:hover .zoom-ui, .zoomable.zoomed .zoom-ui { opacity: 1; }
+  .zoom-ui button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--zoom-line, GrayText); border-radius: 4px; padding: 1px 7px; cursor: pointer; }
+  .zoom-ui .level { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  @media print { .zoom-ui { display: none; } }
+</style>
+<script>
+  document.querySelectorAll('.zoomable').forEach(box => {
+    const svg = box.querySelector(':scope > svg');
+    if (!svg || !svg.viewBox.baseVal || !svg.viewBox.baseVal.width) return;
+    box.insertAdjacentHTML('beforeend', '<div class="zoom-ui"><span>Ctrl + scroll to zoom, drag to pan</span>'
+      + '<span class="level">100%</span><button type="button" class="out" title="Zoom out">−</button>'
+      + '<button type="button" class="in" title="Zoom in">+</button>'
+      + '<button type="button" class="reset" title="Fit (double-click)">Fit</button></div>');
+    const b = svg.viewBox.baseVal;
+    const home = [b.x, b.y, b.width, b.height];
+    const level = box.querySelector('.level');
+    let vb = [...home];
+    const toSvg = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
+    const apply = () => {
+      vb[2] = Math.min(vb[2], home[2]); vb[3] = Math.min(vb[3], home[3]);
+      vb[0] = Math.max(home[0], Math.min(vb[0], home[0] + home[2] - vb[2]));
+      vb[1] = Math.max(home[1], Math.min(vb[1], home[1] + home[3] - vb[3]));
+      svg.setAttribute('viewBox', vb.join(' '));
+      const z = home[2] / vb[2];
+      box.classList.toggle('zoomed', z > 1.001);
+      level.textContent = Math.round(z * 100) + '%';
+    };
+    // k < 1 zooms in; clamped between 40x and the full view.
+    const zoomAt = (p, factor) => {
+      const k = Math.max(home[2] / 40 / vb[2], Math.min(factor, home[2] / vb[2]));
+      vb = [p.x - (p.x - vb[0]) * k, p.y - (p.y - vb[1]) * k, vb[2] * k, vb[3] * k];
+      apply();
+    };
+    const center = () => { const r = svg.getBoundingClientRect(); return toSvg(r.left + r.width / 2, r.top + r.height / 2); };
+    svg.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAt(toSvg(e.clientX, e.clientY), Math.exp(dy * 0.002));
+    }, { passive: false });
+    let drag = null;
+    svg.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !box.classList.contains('zoomed')) return;
+      drag = toSvg(e.clientX, e.clientY);
+      svg.setPointerCapture(e.pointerId);
+      box.classList.add('dragging');
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const p = toSvg(e.clientX, e.clientY);
+      vb[0] += drag.x - p.x; vb[1] += drag.y - p.y;
+      apply();
+    });
+    const end = () => { drag = null; box.classList.remove('dragging'); };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+    const reset = () => { vb = [...home]; apply(); };
+    svg.addEventListener('dblclick', reset);
+    box.querySelector('.reset').addEventListener('click', reset);
+    box.querySelector('.in').addEventListener('click', () => zoomAt(center(), 1 / 1.5));
+    box.querySelector('.out').addEventListener('click', () => zoomAt(center(), 1.5));
+  });
+</script>

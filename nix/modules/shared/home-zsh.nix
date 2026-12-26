@@ -50,7 +50,6 @@
       rbw = "sudo nixos-rebuild switch --option warn-dirty false --flake ~/dev/misc/dotfiles/nix#wsl";
       rollback = "sudo nixos-rebuild switch --rollback";
       sz = "source ~/.zshrc";
-      zr = "zellij run -i --";
       dr = "devenv tasks run";
     };
 
@@ -233,28 +232,6 @@
         return $rc
       }
 
-      # --- Zellij session helpers ---
-      # $2: the layout as a KDL string instead of layouts/$1.kdl (~/.work.zsh's)
-      _zj() {
-        local layout="$1"
-        local existing=$(zellij list-sessions 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep "^$layout-" | grep -v "EXITED" | awk '{print $1}' | head -1)
-        if [[ -n "$existing" ]]; then
-          zellij action switch-session "$existing"
-        elif [[ -n $2 ]]; then
-          zellij action switch-session "$layout-$(date +%Y%m%d-%H%M%S)" --layout-string "$2"
-        else
-          zellij action switch-session "$layout-$(date +%Y%m%d-%H%M%S)" -l "$layout"
-        fi
-      }
-      zex() { _zj elixir; }
-      zgs() { _zj gappel-solutions; }
-      zdc() { _zj decon; }
-      zco() { _zj colony; }
-
-      zel() {
-        zellij attach welcome || zellij --session welcome --new-session-with-layout welcome-custom
-      }
-
       function y() {
         local tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
         yazi "$@" --cwd-file="$tmp"
@@ -264,11 +241,7 @@
         rm -f -- "$tmp"
       }
 
-      # if [[ -z "$ZELLIJ" ]]; then
-      #   zellij attach welcome || zellij --session welcome --new-session-with-layout welcome-custom
-      # fi
-
-      # Work config kept out of this public repo (OpenShift clusters, work zellij sessions):
+      # Work config kept out of this public repo (OpenShift clusters, kbao):
       # agenix secret work-zsh, on the hosts that deploy it
       [[ -r ~/.work.zsh ]] && source ~/.work.zsh
 

@@ -12,14 +12,14 @@ Review one PR's diff or every Task's in a batch: `git -C <worktree> diff <range>
 Call flow: when the diff changes calls in code (not only config, tests or docs), run `calldiff diff <base> HEAD` in the worktree once, with path prefixes in a big repo. It shows, per entrypoint, the callees added, removed or moved: read it for rewired paths a hunk-by-hunk read misses (a call dropped from one branch, a new path into a side effect). It's syntactic: DI, dynamic dispatch and reflection don't resolve, so it's a map, never proof. If it errors (a grammar it can't fetch offline), skip it.
 
 Lens: Spec, Tests, Comments, Conventions, Simplicity and Diff noise always. Failure, Data, Scale and Security only where the diff can hit them (I/O or concurrency, persistence or a migration, a path run per row, request or message, a new entry point, secret or query); name the skipped ones in **Verified**.
-- **Spec**: every AC the Task's scope covers is met, every decision it touches is followed. Contract, schema or format drift from the Design.
+- **Spec**: every AC the Task's scope covers is met, every decision it touches is followed. Contract, schema or format drift from the Design. The Design names a source spec: open it. A difference the Design doesn't list as a departure is a finding.
 - **Failure**: partial failure, retries, idempotency, ordering, concurrency, poison input, timeouts, a restart halfway through.
 - **Data**: migrations reversible, expand → migrate → contract respected, no silent loss, truncation or precision drift.
 - **Scale**: this is mass data. Flag what breaks at the expected volume (an unbounded load into memory, N+1, per-row round trips, O(n²) on a hot path) and what glues a bottleneck in place. Don't ask for optimization beyond that.
 - **Tests**: would they fail if the code were wrong? Edge cases the ACs imply but nobody tests.
 - **Security**: injection, secrets, authz at new entry points.
 - **Comments**: every comment the diff adds or touches, tests included, one by one, against the Comments rules in CODE.md. Default verdict: delete. Keep one only if a reviewer would misread or wrongly "fix" the code without it; "informative" is not enough. Report the count added and the count you would keep. A `<summary>` on a record, DTO, interface, repository method, endpoint, config class, private method or test is a `fix: delete` without discussion. This is the user's top concern, so miss none, and lean to delete on a doubt.
-- **Conventions**: naming, layout, error handling, logging and test style, compared with the neighbouring code.
+- **Conventions**: naming, layout, error handling, logging and test style, compared with the neighbouring code. New or reshaped UI: § UI in CODE.md, against the page the hand-off names.
 - **Simplicity**: less code doing the same, speculative abstraction, needless indirection, duplication, dead code, unused parameters, defensive checks for impossible states.
 - **Diff noise**: unrelated changes, formatting churn, debug leftovers, commented-out code, stray files. Commit messages in the repo's convention.
 
@@ -45,10 +45,11 @@ Comment findings are always `fix`, and give the exact replacement text or "delet
 - **Patterns**: a "like X" or "as existing" that the codebase does two or more ways: ask which, naming each with `path:line`.
 - **Options**: a one-way door whose strongest alternative isn't on the table.
 - **Contradictions**: a decision the code makes wrong or impossible.
+- **Spec**: a difference from the source spec the draft doesn't list as a departure.
 
 ```
 **Questions**
-- [contradicts D<n>|assumption|pattern|option] <question>: <path:line evidence>
+- [contradicts D<n>|assumption|pattern|option|spec] <question>: <path:line or spec evidence>
 **Verified**: <≤1 line: what you checked that holds>
 ```
 

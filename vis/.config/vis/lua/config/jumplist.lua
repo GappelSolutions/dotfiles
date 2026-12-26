@@ -71,10 +71,29 @@ function M.next()
 	end
 end
 
+-- a jump asked for while its server still starts (a file just opened, or reached from another
+-- server's file) runs once the server is up, if the cursor hasn't moved; vis-lspc drops it
+local lspc = require('config.lsp')
+local pending
+vis.events.subscribe(lspc.events.LS_INITIALIZED, function(ls)
+	local p = pending
+	if p and p.ls == ls and vis.win == p.win and vis.win.selection.pos == p.pos then
+		pending = nil
+		vis:command(p.command)
+	end
+end)
+
 -- in vis's jumplist too, so <C-o> returns from a jump within the file
 function M.lsp(command)
 	return function()
+		local win = vis.win
+		local ls = lspc.get_running_ls(win)
 		vis:feedkeys('<vis-jumplist-save>')
+		if ls and not ls.initialized then
+			pending = { ls = ls, win = win, pos = win.selection.pos, command = command }
+			vis:info(ls.name .. ' is starting, ' .. command .. ' runs once it is up')
+			return
+		end
 		vis:command(command)
 	end
 end

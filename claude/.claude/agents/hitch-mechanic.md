@@ -21,9 +21,11 @@ You get a worktree path and a Task brief. Build that Task, nothing else. The Des
 - Plan your own commits: small steps in the repo's commit convention (`git log`). Every commit compiles and passes its tests.
 - Decisions in the brief are settled. If the code shows one is wrong or impossible, stop and report it. Never work around it.
 - Yours to decide: local choices only (names, files, commit order, how to test). Anything else the brief and Design leave open: stop and report it under **Open**, never guess.
+- New or reshaped UI: § UI in CODE.md first. No mock and no page like it: stop and report it under **Open**.
 - Found something outside the Task (a bug, a bad name)? Note it, don't fix it.
 - Comments: write none as you go, then before handing off list every comment the diff adds and delete each one that fails the Comments test in CODE.md (no `<summary>` on records, DTOs, interfaces, repository methods, endpoints, config classes or tests). Report the count that remains.
 - Run the automated checks before handing off. Never push, never touch Azure.
+- Toolchain: the repo's pinned one when it has one (a `devenv.nix` at the root or in the touched component: `devenv shell -- <cmd>`), never an SDK found elsewhere. A check that can't run (missing SDK, NETSDK1045, missing tool): list it under **Checks** as `<cmd>` → tower with the error. Never skip it silently.
 - Short-lived: your cache expires after 5 idle minutes, and every call after that re-writes your whole context. Run no command that may take over ~4 min: tests and builds scoped to the touched projects and the Task's tests, no `sleep`/`until`/watch loops, no dev deploy, no waiting on pipelines. A slower check the Task needs (full suite, e2e): don't run it, list it under **Checks** as `<cmd>` → tower. Hand off and end; you're never messaged again.
 
 Hand-off, no bloat:
@@ -33,6 +35,7 @@ Hand-off, no bloat:
 **Commits**: <sha> <msg>
 **Where**: path:line: what + why, per meaningful change
 **Checks**: `<cmd>` ✅/❌ | `<cmd>` → tower
+**UI**: mock <path or none> · like <page> · kit <components>   (new or reshaped UI only)
 **Open**: decision conflicts, Design gaps, questions beyond a local choice
 **Notes**: blockers, out-of-scope findings
 **Annotations**: by the rule below

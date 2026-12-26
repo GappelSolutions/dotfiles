@@ -14,7 +14,7 @@
     },
     {
       "provider": "claudeAgent",
-      "model": "claude-opus-5-5"
+      "model": "claude-opus-5-6"
     },
     {
       "provider": "claudeAgent",
@@ -43,29 +43,47 @@
   "defaultAutoPull": true,
   "defaultModelSelection": {
     "instanceId": "claudeAgent",
-    "model": "claude-opus-5-5"
+    "model": "claude-opus-5-6",
+    "options": [
+      {
+        "id": "effort",
+        "value": "high"
+      }
+    ]
   },
   "projectSettingsOverrides": {
     "75e8bbf3-a2dd-4b36-a9eb-36d069b3a029": {
       "defaultModelSelection": {
         "instanceId": "claudeAgent",
-        "model": "claude-opus-5-5"
+        "model": "claude-opus-5-6",
+        "options": [
+          {
+            "id": "effort",
+            "value": "high"
+          }
+        ]
       }
     },
     "e95fd27a-dbe8-42d4-914e-805ec7564b40": {
       "defaultModelSelection": {
         "instanceId": "claudeAgent",
-        "model": "claude-opus-5-5"
+        "model": "claude-opus-5-6",
+        "options": [
+          {
+            "id": "effort",
+            "value": "high"
+          }
+        ]
       }
     },
     "b8e69d34-3289-420d-8410-1e90e79e564c": {
       "defaultModelSelection": {
         "instanceId": "claudeAgent",
-        "model": "claude-opus-5-5",
+        "model": "claude-opus-5-6",
         "options": [
           {
             "id": "effort",
-            "value": "low"
+            "value": "high"
           },
           {
             "id": "contextWindow",
@@ -82,11 +100,11 @@
   "addProjectBaseDirectory": "~/dev/",
   "textGenerationModelSelection": {
     "instanceId": "claudeAgent",
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "options": [
       {
         "id": "effort",
-        "value": "low"
+        "value": "high"
       },
       {
         "id": "contextWindow",

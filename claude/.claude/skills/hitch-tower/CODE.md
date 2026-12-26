@@ -29,7 +29,9 @@ Delete:
 
 One sentence is the norm, as a `//` line above the code it explains. A multi-line `<summary>` is the exception and must justify itself. If a new class or file needs several comments, the code is not clear enough: fix the code.
 
-Budget: a PR with more than ~1 comment per 200 changed lines of non-test code has too many. Count them before handing off or reviewing, and cut to the ones that pass the test.
+Budget: a PR with more than ~1 comment per 200 changed lines of non-test code, or ~1 per 100 of config (`.nix`, `.yaml`, `.toml`, `.tf`, Dockerfile), has too many. Count them before handing off or reviewing, and cut to the ones that pass the test.
+
+Config comments carry only a why (a constraint, a quirk). Which machine, IP or role a value is for belongs in the docs.
 
 Scope: lines the diff adds or touches. Old slop elsewhere stays out of the PR.
 
@@ -44,6 +46,23 @@ Scope: lines the diff adds or touches. Old slop elsewhere stays out of the PR.
 - Tests: behavior at the boundaries the Design names. Each one fails if the code is wrong. Don't test the framework or the mocks.
 - Stay in the Task. Anything else goes in the hand-off, not the diff.
 
+## UI
+
+New or reshaped UI (page, component, layout, style):
+- Before building, open the mock, the existing page closest to it and the kit components it uses. Reuse them, and name all three in the hand-off.
+- Compare with that page: spacing and unused space, column widths, wrapping, breadcrumb, filters, empty state, Storybook entry.
+- Only texts the brief, the mock or that page has. Demo data reads like real data.
+
 ## Text
 
 Commit messages and PR descriptions: what and why, no bloat, never how you got there.
+
+## Never
+
+On shared environments (dev cluster, shared branches, storage, prod):
+- Merge into a shared branch while its pipeline is red. Stack a fix branch so the merge is green.
+- Complete a PR by bypassing its policies (`--bypass-policy`), whatever the reason.
+- Force-push without `--force-with-lease=<branch>:<sha>`.
+- Touch a prod database.
+- Bulk-write to shared storage without checking the pool's real free space first.
+- Downgrade security (plaintext, TLS or auth off) to make something work.

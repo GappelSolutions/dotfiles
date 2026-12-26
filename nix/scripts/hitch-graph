@@ -5,9 +5,10 @@
 # to right in dependency order, Predecessor links arrows (layout:
 # hitch-graph-draw). Every item shows its ID and title, links to Azure and is
 # colored by state like the clerk's Plan.
-# My Stories: under a Feature, and created by me or assigned to me and grilled
-# (a Design section); a colleague's Story only assigned to me and an ad-hoc
-# one without a Feature are not tracked. A Feature shows while one of my
+# My open Stories: under a Feature, and created by me or assigned to me and
+# grilled (a Design section); a colleague's Story only assigned to me is not
+# tracked. Active Stories without a Feature share a last band. Closed Stories
+# are left out. Bands are ordered by their latest change, newest first. A Feature shows while one of my
 # Stories in it is open and it was active in the last HITCH_GRAPH_ACTIVE_DAYS
 # days: an open Story there, mine or nobody's, was created or had a Task changed.
 # Runs from a systemd user timer every 10 minutes; Azure unreachable: exits
@@ -53,9 +54,11 @@ stories=$(items "$(jq -nc --argjson a "$mine" --argjson b "$assigned" '$a + $b |
 
 # My Stories, grouped by Feature; Features with an open one.
 stories=$(jq -c --argjson mine "$mine" '
-  map(select(.fields["System.Parent"]
-      and (.id as $id | ($mine | index($id)) or (.fields["System.Description"] // "" | test("## Design|<h[1-6][^>]*>\\s*Design"))))
-    | . + {group: .fields["System.Parent"]})
+  map(select(.fields["System.State"] != "Closed")
+    | select(if .fields["System.Parent"]
+        then .id as $id | ($mine | index($id)) or (.fields["System.Description"] // "" | test("## Design|<h[1-6][^>]*>\\s*Design"))
+        else .fields["System.State"] == "Active" end)
+    | . + {group: (.fields["System.Parent"] // 0)})
   | group_by(.group) | map(select(any(.[]; .fields["System.State"] != "Closed"))) | add // []' <<<"$stories")
 
 ids=$(jq -c 'map(.id)' <<<"$stories")
@@ -79,6 +82,8 @@ stories=$(jq -c --slurpfile t <(echo "$tasks") --argjson active "$active" --argj
       and ((.fields["System.CreatedDate"] | time) > $since or ($taskChanged[.id | tostring] // 0) > $since))))
   | add // []' <<<"$stories")
 features=$(items "$(jq -c '[.[].fields["System.Parent"] // empty] | unique' <<<"$stories")")
+# Active Stories without a Feature share one band.
+features=$(jq -c '. + [{id: 0, fields: {"System.Title": "Without a Feature"}}]' <<<"$features")
 
 # A Task is in review while one of its PRs is active.
 active_prs=$(jq -r '.[] | select(.fields["System.State"] != "Closed") | .relations // [] | .[]
@@ -101,11 +106,17 @@ new=$(jq -n -c --slurpfile s <(echo "$stories") --slurpfile t <(echo "$tasks") -
     elif state == "Active" then "build"
     else "todo" end;
   def preds: [.relations // [] | .[] | select(.rel == "System.LinkTypes.Dependency-Reverse") | .url | split("/") | last | tonumber];
-  def item: {id, text: "#\(.id) \(.fields["System.Title"])", link: (.id | url)};
+  def item: {id, text: (if .id == 0 then .fields["System.Title"] else "#\(.id) \(.fields["System.Title"])" end),
+    link: (if .id == 0 then null else .id | url end)};
+  def changed: .fields["System.ChangedDate"] // "";
+  ([$stories[] | {key: (.group | tostring), value: changed}] + [$tasks[] | .fields["System.Parent"] as $p
+    | {key: ($stories[] | select(.id == $p) | .group | tostring), value: changed}]
+    | group_by(.key) | map({key: .[0].key, value: (map(.value) | max)}) | from_entries) as $latest |
   {
     url: ("" | url),
-    features: [$features[] | select(.id as $id | $stories | any(.fields["System.Parent"] == $id)) | item] | sort_by(.id),
-    stories: [$stories[] | item + {class: class, feature: .fields["System.Parent"]}] | sort_by(.id),
+    features: [$features[] | select(.id as $id | $stories | any(.group == $id))
+      | item + {latest: $latest[.id | tostring]}] | sort_by([.id != 0, .latest]) | reverse | map(del(.latest)),
+    stories: [$stories[] | item + {class: class, feature: .group}] | sort_by(.id),
     tasks: [$tasks[] | item + {class: class, story: .fields["System.Parent"]}] | sort_by(.id),
     edges: [($stories + $tasks)[] | .id as $to | preds[] | [., $to]] | unique
   }' | hitch-graph-draw)

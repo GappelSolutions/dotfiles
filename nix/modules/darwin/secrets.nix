@@ -35,6 +35,12 @@
       owner = "cgpp";
       mode = "600";
     };
+    hitch-one-api-key = {
+      file = ../../secrets/hitch-one-api-key.age;
+      path = "/Users/cgpp/.secrets/ensor/hitch-one-api-key";
+      owner = "cgpp";
+      mode = "600";
+    };
     ensor-pve-root = {
       file = ../../secrets/pve-root-password.age;
       path = "/Users/cgpp/.secrets/ensor/pve-root";
@@ -54,6 +60,12 @@
       mode = "600";
     };
     # Work config, kept out of this public repo
+    claude-ensor = {
+      file = ../../secrets/claude-ensor.age;
+      path = "/Users/cgpp/.claude/ensor.md";
+      owner = "cgpp";
+      mode = "600";
+    };
     work-zsh = {
       file = ../../secrets/work-zsh.age;
       path = "/Users/cgpp/.work.zsh";

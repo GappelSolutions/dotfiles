@@ -15,7 +15,6 @@ in
     "nvim".source = repo + /nvim/.config/nvim;
     "alacritty".source = repo + /alacritty/.config/alacritty;
     "yazi".source = repo + /yazi/.config/yazi;
-    "zellij".source = repo + /zellij/.config/zellij;
     "Code/User/settings.json".source = repo + /vscode/.config/Code/Users/settings.json;
   };
 
@@ -38,8 +37,8 @@ in
     </plist>
   '';
 
-  home.file.".local/bin/zellij-copy" = {
-    source = ../../scripts/zellij-copy;
+  home.file.".local/bin/clip-copy" = {
+    source = ../../scripts/clip-copy;
     executable = true;
   };
 

@@ -1,6 +1,6 @@
 ---
 name: hitch-clerk
-description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each), blocking links and PRs, states, and when a Task is ready. Load it when a hitch skill reads or writes work items, or when a hitch ticket is fixed by hand. /hitch-clerk publishes the user's own branch as a hitch PR.
+description: Azure DevOps conventions and commands for the hitch workflow (hitch-duck, hitch-tower). Covers the shape of User Stories and their Tasks (one slice = one PR each, or one commit of a feature PR), blocking links and PRs, states, and when a Task is ready. Load it before writing anything to Azure DevOps (work items, PRs, annotations, PR comments), inside or outside the hitch skills. /hitch-clerk publishes the user's own branch as a hitch PR.
 argument-hint: "[task-id | story-id] [branch]"
 ---
 
@@ -19,9 +19,10 @@ project=$(az devops configure -l | sed -n 's/^project = //p')
 
 - **Feature**: the PO's. Context only: hitch reads it and never writes to it, not even its state.
 - **User Story**: the unit that gets grilled. Its description keeps the original text and gets a `## Design` section appended. Its parent is a Feature, if there is one. A new Story only if the PO could ship or drop it on its own (another role or benefit). It gets its own Design, with no refs to another Story's.
-- **Task** = one slice = one PR. Its parent is the Story. It carries no decisions: the Design lives on the Story, once.
+- **Task** = one slice = one PR, or one commit on a feature branch (tower's Feature mode). Its parent is the Story. It carries no decisions: the Design lives on the Story, once.
 - **Blocking**: if Task B is blocked by A, B gets a `Predecessor` link to A.
 - **PR**: links to its Task and its Story (`az repos pr create --work-items <task-id> <story-id>`), never to a Feature. Tower completes it with `--transition-work-items false`, so a merge never closes the Story.
+- **Feature PR** (tower's Feature mode): one PR from the feature branch, linked to every Story and Task it carries, never to the Feature. Title `#<feature-id>: <feature title>`. Description: the overview below for the whole Feature, then **Changes** grouped per Task (`#<task-id> <title>`, one line each). Annotations as for any PR, over all its commits.
 - Area: copy it from the parent or siblings.
 - Iteration: every item hitch creates goes into the current sprint of the team owning its area (`az boards iteration team list --team <team> --timeframe current`), never the backlog, unless the user names another sprint. No current sprint: ask.
 - Tags: one component tag, reused from the siblings. Never invent one.
@@ -67,6 +68,7 @@ A Story:
   ## Design (YYYY-MM-DD)
   **Scope**: …
   **Out**: …
+  **Spec**: <link or attachment> · departs: <what>: <why>, … | none   (only with a source spec)
   **Decisions**
   *System*
   - D1 …: why
@@ -177,8 +179,11 @@ az boards work-item relation add --id <B> --relation-type predecessor --target-i
 Conventions come from the repo's last completed PRs, never from its PR template:
 
 ```bash
-az repos pr list --status completed --top 5 --query '[].[title, completionOptions.mergeStrategy, completionOptions.deleteSourceBranch]' -o tsv
+az repos pr list --status completed --top 20 --query "[?!contains(createdBy.displayName, 'Build Service')] | [:5].[title, completionOptions.deleteSourceBranch]" -o tsv
 ```
+
+Bot PRs (Renovate, `Build Service`) are left out: they follow their own conventions.
+- Merge strategy: always a merge commit (`--squash false`, `noFastForward`), never squash, whatever the recent PRs show.
 
 - Title: their pattern, with the Task's ID and title (e.g. `#<task-id>: <task title>`).
 - Description: the same short overview on every PR, whatever the repo's PRs do. Plain Markdown for a colleague, readable like the tickets. No template checklist, no checks, no agent scaffolding:
@@ -218,7 +223,18 @@ curl -s -u ":$AZURE_DEVOPS_EXT_PAT" -H 'Content-Type: application/octet-stream' 
   "$(az repos pr show --id <pr> --query repository.url -o tsv)/pullRequests/<pr>/attachments/<task-id>.png?api-version=7.1" | jq -r .url   # screenshot
 az repos pr update --id <pr> --description "$(cat pr.md)"             # keep it true after every push
 az repos pr update --id <pr> --draft false                            # publish
-az repos pr update --id <pr> --status completed --squash <bool> --delete-source-branch <bool> --transition-work-items false   # as their PRs do
+az repos pr update --id <pr> --status completed --squash false --delete-source-branch <bool> --transition-work-items false   # merge commit, never squash
+```
+
+### Approval
+
+A PR completes only with its policies met, never with `--bypass-policy`. The user may approve their own PRs (branch policy allows it). By default, wait for a reviewer's approval. Only the user's word changes this:
+- "self approve" or "merge it" (that PR), "merge all" (every open PR of theirs you listed in this thread): vote approve as the user, then complete once the gate is READY. The OK holds until the merge: ask again only if a later push changes a decision.
+- "wait for <name>": add them as reviewers and wait for their vote.
+
+```bash
+az repos pr set-vote --id <pr> --vote approve                          # self approve: the PAT is the user's
+az repos pr reviewer add --id <pr> --reviewers <email> [--required]    # wait for <name>
 ```
 
 Threads, via REST. The base is the PR's own repository URL: its repo may sit in another project.
@@ -242,13 +258,24 @@ A thread with a colleague's comment is resolved only when the code shows it:
 - `wontFix`: the reply explains why not.
 - A reply that only answers or asks leaves it `active`. The colleague resolves it, or asks for a change.
 
+## Before merge
+
+Before completing: what does the diff need on the shared dev environment that no pipeline delivers (config, secrets, data, a manual migration)? Check read-only that it's there. Missing: hold the merge and give the user the exact step.
+
 ## After merge
 
 A PR is done when what it merged works, not when it's completed. Steps 1–2 go to a `hitch-gofer` (merge commit, dev check, `<default>`); you do step 3. Report one line each:
-1. **Pipelines**: every run of the merge commit (`lastMergeCommit` in `az repos pr show`), until each finishes. A failed run: its failing step and log tail.
+1. **Pipelines**: every pipeline whose trigger paths the PR touched, until its run finishes. The merge commit is `lastMergeCommit` in `az repos pr show`. CI may batch merges, so the run that covers it can be of a later commit: one whose sha has the merge commit as ancestor (`git merge-base --is-ancestor <merge-sha> <run-sha>`). A run that's `notStarted` is waiting for an agent: wait for it. A failed run: its failing step and log tail, and if the failing test isn't one the PR touched, say it looks flaky. Find the runs through the builds REST API: `az pipelines runs list` hides queued and running runs for 20+ minutes.
    ```bash
-   az pipelines runs list --branch <default> --top 20 --query "[?sourceVersion=='<sha>']" -o json
+   az devops invoke --area build --resource builds --route-parameters project=<project> \
+     --query-parameters branchName=refs/heads/<default> statusFilter=all '$top=50' --api-version 7.1 -o json
    az pipelines runs show --id <run>
+   ```
+   Never queue (`az pipelines run`), retry or cancel a run yourself: runners are scarce. No run after the wait, or a failure: report it, the user decides.
+   One exception, without asking: the log shows the agent or infrastructure failed (agent lost, disk full, registry or network timeout), not a build or test step. Rerun its failed jobs, once per run, and say so:
+   ```bash
+   curl -sf -u ":$AZURE_DEVOPS_EXT_PAT" -H 'Content-Type: application/json' -X PATCH -d '{}' \
+     "$(az pipelines runs show --id <run> --query url -o tsv | sed 's/?.*//')?retry=true&api-version=7.1"
    ```
 2. **Dev check** against the shared dev environment the default branch deploys to: send the input, read the result, clean up. Deploy, configure and fix nothing: a check that needs any of that is something the PR forgot.
 3. **After items** from the Task: do what's read-only or the user already approved, list the rest for the user.

@@ -11,7 +11,7 @@ Personal workstation config. Current path is Nix first:
 
 This repo is proof that a tiling, terminal-first setup works on Windows for day-to-day work, not
 just as a proof of concept. It runs a managed work laptop: komorebi + whkd tile every window, YASB
-is the bar, Rio + zellij + vis are terminal and editor, and yazi replaces Explorer: Win+E, the
+is the bar, Rex + vis are terminal and editor, and yazi replaces Explorer: Win+E, the
 company network drives (with prebuilt indexes for instant fuzzy search) and the Open/Save dialogs
 of other apps (alt+e). NixOS-WSL carries the same CLI config as the other hosts; the
 Windows-native side lives in `win-host/` and is synced with `win-host/sync.sh`.
@@ -51,7 +51,7 @@ sudo nixos-rebuild switch --flake .#dev
 ```
 
 `dev` is meant as a clean VM/thin dev host: SSH, Tailscale, Podman, Samba,
-CLI tools, shell, vis, Zellij, and shared dotfiles.
+CLI tools, shell, vis, and shared dotfiles.
 
 The desktop host is the current ThinkPad NixOS system:
 
@@ -125,7 +125,7 @@ nix/scripts/cgpp-windows      Windows VM restore/start/TUI
 nix/secrets/                  encrypted SSH key material for macOS
 windows/.config/windows/      Dockur Windows compose for CareLink
 wife/                         shortcut reference helper and cheatsheet
-vis/ nvim/ zellij/ alacritty/ source dotfiles linked by Home Manager
+vis/ nvim/ alacritty/ source dotfiles linked by Home Manager
 ```
 
 ## Rules

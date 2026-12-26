@@ -1,0 +1,35 @@
+#!/bin/sh
+# Copy stdin to the clipboard of whatever host this runs on (macOS, NixOS
+# desktop, WSL, headless NixOS); exits 1 where there is none. Used by twofa.
+
+is_wsl() {
+  [ -n "${WSL_DISTRO_NAME:-}" ] || [ -e /proc/sys/fs/binfmt_misc/WSLInterop ]
+}
+
+if is_wsl; then
+  # clip.exe decodes stdin with the console OEM codepage and mangles UTF-8
+  # (nerd font glyphs, box drawing). win32yank talks to the Win32 clipboard
+  # API directly -- same reasoning as nvim/.config/nvim/lua/options.lua.
+  win32yank="/mnt/c/Program Files/Neovim/bin/win32yank.exe"
+  if [ -x "$win32yank" ]; then
+    exec "$win32yank" -i --crlf
+  fi
+  exec /mnt/c/Windows/System32/clip.exe
+fi
+
+if command -v pbcopy >/dev/null 2>&1; then
+  exec pbcopy
+fi
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+  exec wl-copy
+fi
+
+if [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then
+  exec xclip -selection clipboard
+fi
+
+# Headless host (dev, Infra-managed servers over ssh): nothing local to copy into.
+# Drain stdin so the writer doesn't block on a full pipe.
+cat >/dev/null
+exit 1

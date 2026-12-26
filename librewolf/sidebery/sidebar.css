@@ -26,6 +26,11 @@
 .Tab .body { justify-content: center !important; padding: 0 !important; }
 .Tab .main-row { justify-content: center !important; padding: 0 !important; }
 .Tab .fav { margin: 0 !important; }
+/* Sidebery 5.7 made unpinned favicons position:absolute (pinned ones already were and are centered
+   by Sidebery), so flex centering stopped reaching them: put them back in the flow and center the row */
+.Tab[data-pin="false"] .body { display: flex !important; align-items: center !important; justify-content: center !important; }
+.Tab[data-pin="false"] .main-row { display: flex !important; justify-content: center !important; }
+.Tab[data-pin="false"] .fav { position: relative !important; }
 
 .Tab[data-active="true"] .body {
   background-color: #263450 !important;

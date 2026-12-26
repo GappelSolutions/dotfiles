@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Runs a build or unit tests in a throwaway pod on the dev cluster instead of on this machine.
+#   okd-run dotnet build <Service>.slnf
+#   okd-run dotnet test --project src/<Service>/test/<Project>/<Project>.csproj
+#   okd-run --image oven/bun:1 sh -c 'bun install --frozen-lockfile && bun run lint'
+# - Sends the working tree: tracked files with your edits, plus new files git doesn't ignore.
+# - Nothing comes back but the output and the exit code.
+# - One run at a time: the pod's name is the lock, a second run waits up to --wait seconds.
+# - Exit 75: the cluster was the problem (busy, no room, pod lost), not the command.
+# - No Docker, no credentials: packages from private NuGet feeds go along from the local cache.
+# - Killed hard (kill -9, laptop off): the pod ends itself after --timeout, the next run clears it.
+set -euo pipefail
+
+# From the environment, else from ~/.work.zsh (agenix secret work-zsh; agents' shells don't source it).
+setting() { sed -n "s/^export $1=//p" "$HOME/.work.zsh" 2>/dev/null || true; }
+ctx=${OKD_RUN_CONTEXT:-$(setting OKD_RUN_CONTEXT)}
+ns=${OKD_RUN_NAMESPACE:-$(setting OKD_RUN_NAMESPACE)}
+pod=okd-run
+image=""
+limit=900
+max_wait=300
+
+usage() {
+  echo "usage: okd-run [--image <image>] [--timeout <seconds>] [--wait <seconds>] <command> [args...]" >&2
+  exit 64
+}
+while (($#)); do
+  case $1 in
+    --image) image=${2:?}; shift 2 ;;
+    --timeout) limit=${2:?}; shift 2 ;;
+    --wait) max_wait=${2:?}; shift 2 ;;
+    --) shift; break ;;
+    -*) usage ;;
+    *) break ;;
+  esac
+done
+(($#)) || usage
+[[ -n $ctx && -n $ns ]] || { echo "okd-run: set OKD_RUN_CONTEXT and OKD_RUN_NAMESPACE (~/.work.zsh)" >&2; exit 64; }
+[[ $limit =~ ^[0-9]+$ && $max_wait =~ ^[0-9]+$ ]] || usage
+
+log() { echo "okd-run: $*" >&2; }
+unavailable() { log "$*"; exit 75; }
+api() { timeout 30 oc --context "$ctx" -n "$ns" --request-timeout=20s "$@"; }
+
+root=$(git rev-parse --show-toplevel)
+dir=$(git rev-parse --show-prefix)
+if [[ -z $image ]]; then
+  # The SDK the repo's own images are built with.
+  image=$(git -C "$root" grep -hoE 'mcr\.microsoft\.com/dotnet/sdk:[^[:space:]]+' -- '*Dockerfile*' | sort | uniq -c | sort -rn | awk 'NR==1{print $2}') || true
+  [[ -n $image ]] || { log "no .NET SDK image in this repo's Dockerfiles, pass --image"; exit 64; }
+fi
+
+uid=""
+child=""
+# By uid: never the pod another run created under the same name.
+delete_pod() {
+  jq -n --arg uid "$1" '{kind: "DeleteOptions", apiVersion: "v1", gracePeriodSeconds: 1, preconditions: {uid: $uid}}' |
+    api delete --raw "/api/v1/namespaces/$ns/pods/$pod" -f - >/dev/null 2>&1 || true
+}
+# shellcheck disable=SC2329
+cleanup() {
+  trap - EXIT
+  [[ -z $child ]] || kill "$child" 2>/dev/null || true
+  [[ -z $uid ]] || delete_pod "$uid"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+manifest=$(jq -n --arg pod "$pod" --arg image "$image" --arg from "$(id -un)@$(uname -n):$root" --argjson limit "$limit" '{
+  apiVersion: "v1", kind: "Pod",
+  metadata: {name: $pod, labels: {app: $pod}, annotations: {"okd-run/from": $from}},
+  spec: {
+    restartPolicy: "Never", activeDeadlineSeconds: $limit, terminationGracePeriodSeconds: 1,
+    automountServiceAccountToken: false, enableServiceLinks: false,
+    securityContext: {runAsNonRoot: true, seccompProfile: {type: "RuntimeDefault"}},
+    containers: [{
+      name: "run", image: $image, command: ["sleep", ($limit | tostring)],
+      env: [{name: "HOME", value: "/work"}, {name: "DOTNET_NOLOGO", value: "1"}, {name: "DOTNET_CLI_TELEMETRY_OPTOUT", value: "1"}],
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}},
+      # 8 cores: uncapped, a build made other pods miss health checks. Memory: a large service build peaks at 4.7 GiB.
+      resources: {requests: {cpu: "1", memory: "5Gi"}, limits: {cpu: "8", memory: "5Gi"}},
+      volumeMounts: [{name: "work", mountPath: "/work"}]
+    }],
+    volumes: [{name: "work", emptyDir: {sizeLimit: "15Gi"}}]
+  }
+}')
+
+# Creating the pod takes the lock.
+waited=0
+until out=$(api create -f - -o 'jsonpath={"uid="}{.metadata.uid}' <<<"$manifest" 2>&1); do
+  [[ $out == *AlreadyExists* ]] || unavailable "can't create the pod: $out"
+  held=$(api get pod "$pod" -o json 2>/dev/null) || continue
+  if [[ $(jq -r .status.phase <<<"$held") =~ ^(Failed|Succeeded)$ ]]; then
+    delete_pod "$(jq -r .metadata.uid <<<"$held")"
+  elif ((waited == 0)); then
+    log "waiting for $(jq -r '.metadata.annotations["okd-run/from"]' <<<"$held")"
+  fi
+  ((waited < max_wait)) || unavailable "still busy after ${max_wait}s"
+  sleep 5
+  waited=$((waited + 5))
+done
+uid=${out##*uid=}
+
+if ! timeout 130 oc --context "$ctx" -n "$ns" wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null 2>&1; then
+  unavailable "pod not ready: $(api get pod "$pod" -o json | jq -r '[.status.conditions[]?, .status.containerStatuses[]?.state.waiting | .message // empty] | join("; ")')"
+fi
+
+# What private feeds delivered here; the pod has no credentials for them.
+packages=${NUGET_PACKAGES:-$HOME/.nuget/packages}
+private=()
+if [[ -d $packages ]]; then
+  mapfile -t private < <(cd "$packages" && grep -lE '"source": "https://' -- */*/.nupkg.metadata 2>/dev/null |
+    xargs -r grep -L '"source": "https://api.nuget.org/' | xargs -r -n1 dirname)
+fi
+
+send() { oc --context "$ctx" -n "$ns" exec -i "$pod" -- sh -c "mkdir -p $1 && tar xzf - -C $1"; }
+cd "$root"
+git ls-files -z --cached --others --exclude-standard --deduplicate |
+  while IFS= read -r -d '' f; do [[ ! -e $f && ! -L $f ]] || printf '%s\0' "$f"; done |
+  tar czf - --null --no-recursion -T - | send /work/src || unavailable "sending the source failed"
+if ((${#private[@]})); then
+  tar czf - -C "$packages" "${private[@]}" | send /work/.nuget/packages || unavailable "sending the private packages failed"
+fi
+
+log "$ns on $ctx, 8 cores, 5 GiB: $*"
+# In the background, so a signal reaches the trap at once. The marker tells a failed command from a lost pod.
+# shellcheck disable=SC2016
+oc --context "$ctx" -n "$ns" exec "$pod" -- sh -c 'cd "/work/src/$1" && shift && "$@"; rc=$?; echo $rc >/work/.rc; exit $rc' sh "$dir" "$@" &
+child=$!
+rc=0
+wait "$child" || rc=$?
+child=""
+if ((rc)) && ! api exec "$pod" -- cat /work/.rc >/dev/null 2>&1; then
+  why=$(api get pod "$pod" -o json 2>/dev/null | jq -r '.status.reason // .status.containerStatuses[0].state.terminated.reason // empty') || true
+  unavailable "lost the pod before the command ended${why:+ ($why)}"
+fi
+exit "$rc"

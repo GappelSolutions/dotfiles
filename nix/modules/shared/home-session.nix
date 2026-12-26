@@ -5,7 +5,6 @@
     stateVersion = "24.05";
 
     sessionVariables = {
-      ZELLIJ_SOCKET_DIR = "/tmp/zellij";
       BUN_INSTALL = "${config.home.homeDirectory}/.bun";
     }
     # Only where podman is the container runtime. cgpp-t14 runs the Docker

@@ -4,18 +4,12 @@
 #         hosts: stored LF in the repo, CRs stripped on pull.
 # dir     like file, for every file in the directory. Never deletes; skips
 #         Windows-only files git ignores (.git/info/exclude works too).
-# render  push generates the Windows file from the shared one (see
-#         render_zellij in sync.sh); pull only reports drift.
 # seed    app-owned state (T3 Code rewrites these itself). Push only
 #         installs when absent; pull always captures the live copy.
 
-# Rio
-file    win-host/AppData/Local/rio/config.toml              AppData/Local/rio/config.toml
-file    win-host/AppData/Local/rio/entry.cmd                AppData/Local/rio/entry.cmd
-
-# Zellij (native Windows build reads %APPDATA%\Zellij\config)
-render  zellij/.config/zellij/config.kdl                    AppData/Roaming/Zellij/config/config.kdl
-dir     zellij/.config/zellij/layouts                       AppData/Roaming/Zellij/config/layouts
+# Rex: client look (config.ini) + server keys (init.lua)
+file    win-host/AppData/Local/Superlogical/Rex/config.ini  AppData/Local/Superlogical/Rex/config.ini
+file    win-host/AppData/Roaming/rex/init.lua               AppData/Roaming/rex/init.lua
 
 # Shared with unix
 file    yazi/.config/yazi/yazi.toml                         AppData/Roaming/yazi/config/yazi.toml
@@ -26,13 +20,15 @@ file    vim/.vimrc                                          _vimrc
 # lists of the network drives. fidx.ps1 crawls them (task: win-host/register-fidx.ps1); the lists
 # stay local. Win+E opening yazi instead of Explorer: win-host/register-yazi-wine.ps1. The drive
 # jumps go through netcd, which reconnects mappings Windows didn't restore at logon (so does fidx.ps1).
+# PDF previews need pdftoppm on the Windows PATH: win-host/register-yazi-deps.ps1.
 file    win-host/AppData/Roaming/yazi/config/keymap.toml    AppData/Roaming/yazi/config/keymap.toml
 dir     win-host/AppData/Roaming/yazi/config/plugins/fidx.yazi  AppData/Roaming/yazi/config/plugins/fidx.yazi
 dir     win-host/AppData/Roaming/yazi/config/plugins/netcd.yazi  AppData/Roaming/yazi/config/plugins/netcd.yazi
 file    win-host/AppData/Local/fidx/fidx.ps1                AppData/Local/fidx/fidx.ps1
-# yazi as a full-width tile (top third) for Win+E and Raycast; as the picker for any app's
+# yazi maximized in its own Rex instance for Win+E and Raycast; as the picker for any app's
 # Open/Save dialog (alt+e in whkdrc); Y / ctrl+v in yazi for the Windows clipboard
 file    win-host/.local/bin/yazi-wide.ps1                   .local/bin/yazi-wide.ps1
+file    win-host/.local/bin/rex-solo.ps1                    .local/bin/rex-solo.ps1
 file    win-host/.local/bin/yazi-pick.ps1                   .local/bin/yazi-pick.ps1
 file    win-host/.local/bin/win-clip.ps1                    .local/bin/win-clip.ps1
 dir     win-host/AppData/Roaming/yazi/config/plugins/winclip.yazi  AppData/Roaming/yazi/config/plugins/winclip.yazi
@@ -45,8 +41,11 @@ dir     win-host/AppData/Roaming/yazi/config/plugins/folderstate.yazi  AppData/R
 file    win-host/assets/komorebi.json                       assets/komorebi.json
 file    win-host/assets/applications.json                   assets/applications.json
 file    win-host/.config/whkdrc                             .config/whkdrc
+# alt+q: close the focused window except yasb and launchers (Raycast) that never come back after WM_CLOSE
+file    win-host/.local/bin/komorebi-close.ps1              .local/bin/komorebi-close.ps1
 file    win-host/.config/yasb/config.yaml                   .config/yasb/config.yaml
 file    win-host/.config/yasb/styles.css                    .config/yasb/styles.css
+file    win-host/.config/yasb/llm-usage.ps1                 .config/yasb/llm-usage.ps1
 
 # LibreWolf: shared with NixOS (nix/modules/desktop/home-librewolf.nix). bin\librewolf-install.ps1
 # applies .config\librewolf to the profile (Iceberg theme add-on, Sidebery, user.js, userChrome).
@@ -60,22 +59,35 @@ file    win-host/bin/librewolf-launch.vbs                   bin/librewolf-launch
 # Mouse keepalive: 1px nudge after 2 min idle so the session never locks (task: win-host/register-keepalive.ps1)
 file    win-host/AppData/Local/keepalive/keepalive.ps1      AppData/Local/keepalive/keepalive.ps1
 
+# Outlook: the Azure DevOps mail rules and the Azure folder's 1-week retention live on the Exchange
+# server, so there's no file here; win-host/register-outlook-rules.ps1 applies them.
+
 # Raycast script commands (register the folder once: Settings -> Script Commands -> Add Script Directory)
 dir     win-host/AppData/Roaming/Raycast/Scripts            AppData/Roaming/Raycast/Scripts
 
 # vis runs in WSL (vis-win in nix/hosts/wsl/home.nix): vis.cmd for cmd, pwsh and what they start,
-# vis for Git for Windows' sh, vis-open.cmd for Explorer (win-host/register-vis.ps1). .local\bin
+# vis for Git for Windows' sh, vis-open.ps1 for Explorer (win-host/register-vis.ps1). .local\bin
 # is on the user PATH.
 file    win-host/.local/bin/vis.cmd                         .local/bin/vis.cmd
 file    win-host/.local/bin/vis                             .local/bin/vis
-file    win-host/.local/bin/vis-open.cmd                    .local/bin/vis-open.cmd
+file    win-host/.local/bin/vis-open.ps1                    .local/bin/vis-open.ps1
 
 # Shell
 file    win-host/Documents/PowerShell/profile.ps1           Documents/PowerShell/profile.ps1
 file    win-host/.config/atuin/config.toml                  .config/atuin/config.toml
 file    win-host/.wslconfig                                 .wslconfig
 
+# Claude Code on Windows: user-level instructions (config changes land here, via this manifest)
+file    win-host/.claude/CLAUDE.md                          .claude/CLAUDE.md
+
 # T3 Code (Windows desktop client + its local backend)
 seed    win-host/.t3/userdata/settings.json                 .t3/userdata/settings.json
 seed    win-host/.t3/userdata/client-settings.json          .t3/userdata/client-settings.json
 seed    win-host/.t3/userdata/desktop-settings.json         .t3/userdata/desktop-settings.json
+
+# FortiClient VPN from Raycast ("Forti VPN"): forti-tui.exe (ratatui; source below, cargo build
+# --release, then copy the exe from %LOCALAPPDATA%\forti-tui\target\release to .local\bin) over
+# forti-vpn.ps1, which drives FortiClient's hidden windows through MSAA. komorebi ignores
+# FortiClient's windows (ignore_rules in assets/komorebi.json).
+file    win-host/.local/bin/forti-vpn.ps1                   .local/bin/forti-vpn.ps1
+dir     win-host/.local/src/forti-tui                       .local/src/forti-tui
