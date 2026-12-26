@@ -93,7 +93,7 @@ in
     xdg-desktop-portal
     xdg-desktop-portal-termfilechooser
     qt6.qtwayland
-    libsForQt5.qt5.qtwayland
+    qt5.qtwayland
     glib
     gsettings-desktop-schemas
     adwaita-icon-theme

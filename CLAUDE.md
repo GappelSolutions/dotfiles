@@ -60,6 +60,9 @@ wife/        # helper script + cheatsheet for the T14 `wife` user
 zellij/      # config.kdl, per-project layouts/, plugins/
 vis/ television/ bat/                                # vis editor + its picker (tv) and preview theme
 nvim/ vim/ alacritty/ yazi/ lazygit/ k9s/   # shared CLI/terminal configs
+ghostty/     # Ghostty (T14 terminal)
+librewolf/   # LibreWolf config shared by the T14 (nix/modules/desktop/home-librewolf.nix) and Windows
+             # (win-host/bin/librewolf-install.ps1); extensions.txt is the AMO add-on list for both
 aerospace/ jetbrains/ vscode/                        # macOS only
 ```
 

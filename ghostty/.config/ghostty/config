@@ -1,0 +1,48 @@
+# Ghostty on NixOS (cgpp-t14). Look follows the other hosts' Alacritty/Rio
+# (alacritty/.config/alacritty/base.toml, win-host/AppData/Local/rio/config.toml).
+# Selection and copy are zellij's job; images in yazi come from Ghostty's kitty
+# graphics support, no ueberzugpp needed outside zellij.
+
+font-family = FiraCode Nerd Font
+font-style = Medium
+font-size = 14
+
+background-opacity = 0.8
+window-padding-x = 4
+window-padding-y = 4
+window-decoration = none
+confirm-close-surface = false
+cursor-style = block
+cursor-style-blink = false
+mouse-scroll-multiplier = 4
+
+# ssh: carry TERM fallback + terminfo to hosts that lack xterm-ghostty
+shell-integration-features = ssh-env,ssh-terminfo
+
+env = EDITOR=vis
+env = VISUAL=vis
+env = ZELLIJ_SOCKET_DIR=/tmp/zellij
+
+# iceberg
+background = #000000
+foreground = #c6c8d1
+cursor-color = #d2d4de
+cursor-text = #000000
+selection-background = #1e2132
+selection-foreground = #c6c8d1
+palette = 0=#161821
+palette = 1=#e27878
+palette = 2=#b4be82
+palette = 3=#e2a478
+palette = 4=#84a0c6
+palette = 5=#a093c7
+palette = 6=#89b8c2
+palette = 7=#c6c8d1
+palette = 8=#6b7089
+palette = 9=#e98989
+palette = 10=#c0ca8e
+palette = 11=#e9b189
+palette = 12=#91acd1
+palette = 13=#ada0d3
+palette = 14=#95c4ce
+palette = 15=#d2d4de

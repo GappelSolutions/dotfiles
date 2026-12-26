@@ -1,14 +1,39 @@
 { config, inputs, lib, pkgs, ... }:
 
 let
-  caelestiaShell = inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.overrideAttrs (old: {
+  system = pkgs.stdenv.hostPlatform.system;
+  caelestiaInputs = inputs.caelestia-shell.inputs;
+
+  # Caelestia's flake builds quickshell from its git input against our nixpkgs, so
+  # cache.nixos.org never has it: every nixpkgs bump meant a ~45 min C++ rebuild.
+  # When the version Caelestia pins is the one nixpkgs ships, use nixpkgs' (cached)
+  # build instead. Caelestia only calls quickshell.withModules, whose extra modules
+  # end up on the shell's own buildInputs, where its wrapQtAppsHook puts them on the
+  # QML/plugin paths of the caelestia-shell wrapper, same as quickshell's wrapper did.
+  # Caelestia moving to a newer quickshell falls back to its own build (with a warning).
+  pinnedQuickshell = caelestiaInputs.quickshell.packages.${system}.default;
+  useCachedQuickshell = pinnedQuickshell.version == pkgs.quickshell.version;
+  qsModules = [ pkgs.qt6.qtimageformats caelestiaInputs.m3shapes.packages.${system}.default ];
+
+  caelestiaUpstream =
+    if useCachedQuickshell then
+      (inputs.caelestia-shell.packages.${system}.with-cli.override {
+        quickshell = pkgs.quickshell // { withModules = _: pkgs.quickshell; };
+      }).overrideAttrs (old: { buildInputs = old.buildInputs ++ qsModules; })
+    else
+      lib.warn "caelestia pins quickshell ${pinnedQuickshell.version}, nixpkgs has ${pkgs.quickshell.version}: building quickshell from source (home-caelestia.nix)"
+        inputs.caelestia-shell.packages.${system}.with-cli;
+
+  caelestiaShell = caelestiaUpstream.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./patches/caelestia-clock-calendar-popout.patch
     ];
+    # Null-safety: Hyprland's IPC objects are briefly empty (startup, monitor
+    # hotplug, special workspaces), and upstream dereferences them unguarded.
     postPatch = (old.postPatch or "") + ''
       substituteInPlace modules/drawers/ContentWindow.qml \
-        --replace-fail 'monitor?.lastIpcObject.specialWorkspace?.name || monitor?.activeWorkspace.lastIpcObject.windows > 0' 'monitor?.lastIpcObject?.specialWorkspace?.name || (monitor?.activeWorkspace?.lastIpcObject?.windows ?? 0) > 0' \
-        --replace-fail 'monitor?.lastIpcObject.specialWorkspace?.name' 'monitor?.lastIpcObject?.specialWorkspace?.name' \
+        --replace-fail 'monitor?.lastIpcObject.specialWorkspace' 'monitor?.lastIpcObject?.specialWorkspace' \
+        --replace-fail 'specialWorkspace?.name.length' 'specialWorkspace?.name?.length' \
         --replace-fail 't.lastIpcObject.fullscreen > 1' '(t.lastIpcObject?.fullscreen ?? 0) > 1'
     '';
   });
@@ -168,9 +193,9 @@ in
         timeouts = [ ];
       };
       launcher.useFuzzy.apps = true;
-      services.useFahrenheit = false;
-      services.useFahrenheitPerformance = false;
-      services.useTwelveHourClock = false;
+      services.weatherUnits = "Celsius";
+      services.sensorUnits = "Celsius";
+      services.clockFormat = "TwentyFourHour";
     };
     cli = {
       enable = true;

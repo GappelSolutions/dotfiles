@@ -1,0 +1,13 @@
+# addons.mozilla.org slugs, installed into the profile by win-host/bin/librewolf-install.ps1
+# (NixOS: ExtensionSettings policy in nix/modules/desktop/home-librewolf.nix, which maps each slug to
+# its gecko id and fails to evaluate if one here is missing)
+sidebery
+ublock-origin
+darkreader
+vimium-ff
+proton-pass
+web-clipper-obsidian
+angular-devtools
+multiple-paste-and-go-button
+socialfocus
+600-sound-volume-fixed   # the original "600% Sound Volume" is no longer listed on AMO

@@ -119,9 +119,15 @@
         "${pkgs.docker}/bin/docker" compose "''${compose_args[@]}" up -d
       fi
 
+      # The daemon logs to journald, and moby 29.8 `docker logs` comes back empty for it,
+      # so also read this container's (by full id, not earlier runs) journal entries.
+      container_id="$("${pkgs.docker}/bin/docker" inspect -f '{{.Id}}' nix-windows)"
       docker_logs_contain() {
         set +o pipefail
-        "${pkgs.docker}/bin/docker" logs nix-windows 2>&1 | ${pkgs.gnugrep}/bin/grep -qi "$1"
+        {
+          "${pkgs.docker}/bin/docker" logs nix-windows 2>&1
+          ${pkgs.systemd}/bin/journalctl --no-pager -o cat CONTAINER_ID_FULL="$container_id" 2>/dev/null
+        } | ${pkgs.gnugrep}/bin/grep -qi "$1"
         status=$?
         set -o pipefail
         return "$status"

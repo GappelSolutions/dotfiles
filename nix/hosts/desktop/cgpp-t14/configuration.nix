@@ -50,6 +50,8 @@ in
       "input"
       "lp"
       "scanner"
+      # windows-rdp waits for the VM's journald logs (modules/desktop/home-windows-vm.nix).
+      "systemd-journal"
     ];
     shell = pkgs.zsh;
   };
@@ -64,9 +66,7 @@ in
 
   console.keyMap = "de";
 
-  environment.systemPackages = [
-    inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ] ++ (with pkgs; [
+  environment.systemPackages = (with pkgs; [
     git
     gh
     codex

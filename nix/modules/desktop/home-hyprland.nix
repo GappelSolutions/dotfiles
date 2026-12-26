@@ -26,7 +26,7 @@ in
 {
   home.packages = with pkgs; [
     desktopIconOverrides
-    alacritty
+    ghostty
     catppuccin-cursors.mochaSky
     cliphist
     flameshot
@@ -36,6 +36,7 @@ in
     localsend
     networkmanagerapplet
     obsidian
+    thunderbird
     pavucontrol
     spotify
     terminaltexteffects
@@ -48,162 +49,163 @@ in
 
   wayland.windowManager.hyprland = {
     enable = true;
+    configType = "lua";
     systemd.enable = true;
-    settings = {
-      "$mod" = "SUPER";
+    # Plain Lua (Hyprland's own config API); home-manager appends it after its systemd
+    # start/stop hooks. `hyprctl dispatch` takes hl.dsp.* Lua here and `hyprctl keyword`
+    # is gone (use `hyprctl eval`), see the screensaver scripts below.
+    extraConfig = ''
+      local mod = "SUPER"
+      local caelestia = ${lib.boolToString enableCaelestia}
 
-      env = [
-        "XCURSOR_THEME,${cursorName}"
-        "XCURSOR_SIZE,${toString cursorSize}"
-        "HYPRCURSOR_THEME,${cursorName}"
-        "HYPRCURSOR_SIZE,${toString cursorSize}"
-      ];
+      local function key(mods, k)
+        return (mods ~= "" and mods .. " + " or "") .. k
+      end
 
-      monitor = [
-        ",preferred,auto,1.0"
-      ];
+      hl.env("XCURSOR_THEME", "${cursorName}")
+      hl.env("XCURSOR_SIZE", "${toString cursorSize}")
+      hl.env("HYPRCURSOR_THEME", "${cursorName}")
+      hl.env("HYPRCURSOR_SIZE", "${toString cursorSize}")
 
-      input = {
-        kb_layout = "de,us";
-        kb_options = "compose:caps";
-        repeat_rate = 40;
-        repeat_delay = 200;
-        follow_mouse = 1;
-        numlock_by_default = true;
-        sensitivity = 0.0;
-        touchpad = {
-          natural_scroll = true;
-          tap-to-click = true;
-          scroll_factor = 0.4;
-        };
-      };
+      hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1.0 })
 
-      general = {
-        gaps_in = 3;
-        gaps_out = 6;
-        border_size = 1;
-      };
+      hl.config({
+        input = {
+          kb_layout = "de,us",
+          kb_options = "compose:caps",
+          repeat_rate = 40,
+          repeat_delay = 200,
+          follow_mouse = 1,
+          numlock_by_default = true,
+          sensitivity = 0.0,
+          touchpad = {
+            natural_scroll = true,
+            tap_to_click = true,
+            scroll_factor = 0.4,
+          },
+        },
+        general = {
+          gaps_in = 3,
+          gaps_out = 6,
+          border_size = 1,
+        },
+        decoration = {
+          rounding = 8,
+        },
+        animations = {
+          enabled = true,
+        },
+      })
 
-      decoration.rounding = 8;
+      hl.window_rule({
+        name = "screensaver",
+        match = { class = "org.omarchy.screensaver" },
+        fullscreen = true,
+        float = true,
+        animation = "slide",
+      })
+      hl.window_rule({
+        name = "yazi-file-picker",
+        match = { title = "YaziFilePicker" },
+        float = true,
+      })
+      hl.window_rule({
+        name = "ueberzugpp",
+        match = { class = "^(ueberzugpp_.*)$" },
+        float = true,
+        no_focus = true,
+        no_initial_focus = true,
+        no_anim = true,
+      })
 
-      windowrule = [
-        "fullscreen on, match:class org.omarchy.screensaver"
-        "float on, match:class org.omarchy.screensaver"
-        "animation slide, match:class org.omarchy.screensaver"
-        "float on, match:title YaziFilePicker"
-        "match:class ^(ueberzugpp_.*)$, float 1, no_focus 1, no_initial_focus 1, no_anim 1"
-      ];
+      hl.curve("snappy", { type = "bezier", points = { { 0.15, 0.85 }, { 0.25, 1.0 } } })
+      hl.curve("quickExit", { type = "bezier", points = { { 0.30, 0.00 }, { 0.60, 1.00 } } })
 
-      animations = {
-        enabled = true;
-        bezier = [
-          "snappy, 0.15, 0.85, 0.25, 1.0"
-          "quickExit, 0.30, 0.00, 0.60, 1.00"
-        ];
-        animation = [
-          "global, 1, 4.5, snappy"
-          "windows, 1, 4, snappy, popin 88%"
-          "windowsOut, 1, 2.5, quickExit, popin 92%"
-          "windowsMove, 1, 3.5, snappy"
-          "fade, 1, 3, quickExit"
-          "fadeOut, 1, 2, quickExit"
-          "fadeLayersOut, 1, 2, quickExit"
-          "workspaces, 1, 4.5, snappy"
-          "workspacesOut, 1, 3, snappy"
-          "specialWorkspaceOut, 1, 3, snappy"
-        ];
-      };
+      hl.animation({ leaf = "global", enabled = true, speed = 4.5, bezier = "snappy" })
+      hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "snappy", style = "popin 88%" })
+      hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.5, bezier = "quickExit", style = "popin 92%" })
+      hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "snappy" })
+      hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "quickExit" })
+      hl.animation({ leaf = "fadeOut", enabled = true, speed = 2, bezier = "quickExit" })
+      hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 2, bezier = "quickExit" })
+      hl.animation({ leaf = "workspaces", enabled = true, speed = 4.5, bezier = "snappy" })
+      hl.animation({ leaf = "workspacesOut", enabled = true, speed = 3, bezier = "snappy" })
+      hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 3, bezier = "snappy" })
 
-      exec-once = [
-        "hyprctl setcursor ${cursorName} ${toString cursorSize}"
-        "wl-paste --type text --watch cliphist store"
-        "wl-paste --type image --watch cliphist store"
-        "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1"
-        "nm-applet --indicator"
-        "swaync"
-      ] ++ lib.optionals enableCaelestia [
-        "systemctl --user start caelestia.service"
-      ];
+      hl.on("hyprland.start", function()
+        hl.exec_cmd("hyprctl setcursor ${cursorName} ${toString cursorSize}")
+        hl.exec_cmd("wl-paste --type text --watch cliphist store")
+        hl.exec_cmd("wl-paste --type image --watch cliphist store")
+        hl.exec_cmd("${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1")
+        hl.exec_cmd("nm-applet --indicator")
+        hl.exec_cmd("swaync")
+        if caelestia then
+          hl.exec_cmd("systemctl --user start caelestia.service")
+        end
+      end)
 
-      bind = [
-        "$mod, RETURN, exec, alacritty"
-        "$mod CTRL, K, exec, hyprctl switchxkblayout all next"
-        "SUPER CTRL, K, exec, hyprctl switchxkblayout all next"
-        "$mod CTRL, code:45, exec, hyprctl switchxkblayout all next"
-        "$mod, T, exec, alacritty"
-        "$mod, M, exec, ~/.local/bin/wife-help"
-        "$mod, S, exec, env GTK_USE_PORTAL=1 /run/current-system/sw/bin/zen"
-        "$mod, E, exec, alacritty -e yazi"
-        "$mod, N, exec, pgrep -x hyprsunset && pkill -x hyprsunset || hyprsunset -t 4000"
-        "$mod, B, exec, systemctl suspend"
-        "$mod, O, exec, obsidian"
-        "$mod, P, exec, xdg-open https://www.perplexity.ai/"
-        "$mod, A, exec, xdg-open https://t3.chat/"
-        "$mod, V, exec, caelestia clipboard"
-        "$mod, Q, killactive"
-        "$mod, F, fullscreen, 0"
-        "$mod, W, togglefloating"
-        "$mod, TAB, workspace, previous"
-        "$mod, 1, workspace, 1"
-        "$mod, 2, workspace, 2"
-        "$mod, 3, workspace, 3"
-        "$mod, 4, workspace, 4"
-        "$mod, 5, workspace, 5"
-        "$mod, 6, workspace, 6"
-        "$mod, 7, workspace, 7"
-        "$mod, 8, workspace, 8"
-        "$mod, 9, workspace, 9"
-        "$mod, 0, workspace, 10"
-        "$mod SHIFT, 1, movetoworkspace, 1"
-        "$mod SHIFT, 2, movetoworkspace, 2"
-        "$mod SHIFT, 3, movetoworkspace, 3"
-        "$mod SHIFT, 4, movetoworkspace, 4"
-        "$mod SHIFT, 5, movetoworkspace, 5"
-        "$mod SHIFT, 6, movetoworkspace, 6"
-        "$mod SHIFT, 7, movetoworkspace, 7"
-        "$mod SHIFT, 8, movetoworkspace, 8"
-        "$mod SHIFT, 9, movetoworkspace, 9"
-        "$mod SHIFT, 0, movetoworkspace, 10"
-        "$mod, H, movefocus, l"
-        "$mod, J, movefocus, d"
-        "$mod, K, movefocus, u"
-        "$mod, L, movefocus, r"
-        "$mod SHIFT, H, swapwindow, l"
-        "$mod SHIFT, J, swapwindow, d"
-        "$mod SHIFT, K, swapwindow, u"
-        "$mod SHIFT, L, swapwindow, r"
-      ] ++ lib.optionals enableCaelestia [
-        "$mod, SPACE, exec, caelestia shell drawers toggle launcher"
-        "$mod, ESCAPE, exec, caelestia shell drawers toggle session"
-      ];
+      local function exec(mods, k, cmd, opts)
+        hl.bind(key(mods, k), hl.dsp.exec_cmd(cmd), opts)
+      end
 
-      bindel = [
-        ",XF86AudioRaiseVolume, exec, pamixer -i 5"
-        ",XF86AudioLowerVolume, exec, pamixer -d 5"
-        ",XF86MonBrightnessUp, exec, brightnessctl set 5%+"
-        ",XF86MonBrightnessDown, exec, brightnessctl set 5%-"
-      ] ++ lib.optionals enableCaelestia [
-        ",XF86AudioRaiseVolume, exec, caelestia shell osd volume"
-        ",XF86AudioLowerVolume, exec, caelestia shell osd volume"
-        ",XF86MonBrightnessUp, exec, caelestia shell osd brightness"
-        ",XF86MonBrightnessDown, exec, caelestia shell osd brightness"
-      ];
+      exec(mod, "RETURN", "ghostty")
+      exec(mod, "T", "ghostty")
+      exec(mod .. " + CTRL", "K", "hyprctl switchxkblayout all next")
+      exec(mod .. " + CTRL", "code:45", "hyprctl switchxkblayout all next")
+      exec(mod, "M", "~/.local/bin/wife-help")
+      exec(mod, "S", "env GTK_USE_PORTAL=1 librewolf")
+      exec(mod, "E", "ghostty -e yazi")
+      exec(mod, "N", "pgrep -x hyprsunset && pkill -x hyprsunset || hyprsunset -t 4000")
+      exec(mod, "B", "systemctl suspend")
+      exec(mod, "O", "obsidian")
+      exec(mod, "P", "xdg-open https://www.perplexity.ai/")
+      exec(mod, "A", "xdg-open https://t3.chat/")
+      exec(mod, "V", "caelestia clipboard")
+      if caelestia then
+        exec(mod, "SPACE", "caelestia shell drawers toggle launcher")
+        exec(mod, "ESCAPE", "caelestia shell drawers toggle session")
+      end
 
-      bindl = [
-        ",XF86AudioMute, exec, pamixer -t"
-        ",XF86AudioPlay, exec, playerctl play-pause"
-        ",XF86AudioNext, exec, playerctl next"
-        ",XF86AudioPrev, exec, playerctl previous"
-        ",Print, exec, env QT_QPA_PLATFORM=wayland flameshot gui"
-        ",Menu, exec, env QT_QPA_PLATFORM=wayland flameshot gui"
-      ];
+      hl.bind(key(mod, "Q"), hl.dsp.window.close())
+      hl.bind(key(mod, "F"), hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+      hl.bind(key(mod, "W"), hl.dsp.window.float({ action = "toggle" }))
+      hl.bind(key(mod, "TAB"), hl.dsp.focus({ workspace = "previous" }))
 
-      bindm = [
-        "$mod, mouse:272, movewindow"
-        "$mod, mouse:273, resizewindow"
-      ];
+      for i = 1, 10 do
+        local k = tostring(i % 10)
+        hl.bind(key(mod, k), hl.dsp.focus({ workspace = i }))
+        hl.bind(key(mod .. " + SHIFT", k), hl.dsp.window.move({ workspace = i }))
+      end
 
-    };
+      for k, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
+        hl.bind(key(mod, k), hl.dsp.focus({ direction = dir }))
+        hl.bind(key(mod .. " + SHIFT", k), hl.dsp.window.swap({ direction = dir }))
+      end
+
+      local function media(k, cmd, kind, opts)
+        if caelestia and kind then
+          cmd = cmd .. "; caelestia shell osd " .. kind
+        end
+        exec("", k, cmd, opts)
+      end
+
+      local held = { locked = true, repeating = true }
+      media("XF86AudioRaiseVolume", "pamixer -i 5", "volume", held)
+      media("XF86AudioLowerVolume", "pamixer -d 5", "volume", held)
+      media("XF86MonBrightnessUp", "brightnessctl set 5%+", "brightness", held)
+      media("XF86MonBrightnessDown", "brightnessctl set 5%-", "brightness", held)
+
+      local locked = { locked = true }
+      media("XF86AudioMute", "pamixer -t", nil, locked)
+      media("XF86AudioPlay", "playerctl play-pause", nil, locked)
+      media("XF86AudioNext", "playerctl next", nil, locked)
+      media("XF86AudioPrev", "playerctl previous", nil, locked)
+      media("Print", "env QT_QPA_PLATFORM=wayland flameshot gui", nil, locked)
+      media("Menu", "env QT_QPA_PLATFORM=wayland flameshot gui", nil, locked)
+
+      hl.bind(key(mod, "mouse:272"), hl.dsp.window.drag())
+      hl.bind(key(mod, "mouse:273"), hl.dsp.window.resize())
+    '';
   };
 
   home.pointerCursor = {
@@ -234,13 +236,9 @@ in
         exit 0
       fi
 
-      log "dispatch alacritty"
-      ${pkgs.hyprland}/bin/hyprctl dispatch exec -- ${pkgs.alacritty}/bin/alacritty \
-        --class org.omarchy.screensaver \
-        --option 'window.decorations="None"' \
-        --option 'window.startup_mode="Fullscreen"' \
-        --option 'cursor.style.shape="Beam"' \
-        -e ${config.home.homeDirectory}/.local/bin/omarchy-screensaver >> "$log_file" 2>&1
+      log "dispatch ghostty"
+      cmd="${pkgs.ghostty}/bin/ghostty --class=org.omarchy.screensaver --window-decoration=none --fullscreen=true --cursor-style=bar -e ${config.home.homeDirectory}/.local/bin/omarchy-screensaver"
+      ${pkgs.hyprland}/bin/hyprctl dispatch "hl.dsp.exec_cmd(\"$cmd\")" >> "$log_file" 2>&1
       log "dispatch returned"
     '';
   };
@@ -262,7 +260,7 @@ in
 
       exit_screensaver() {
         log "exit"
-        ${pkgs.hyprland}/bin/hyprctl keyword cursor:invisible false >/dev/null 2>&1 || true
+        ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ cursor = { invisible = false } })" >/dev/null 2>&1 || true
         ${pkgs.procps}/bin/pkill -P "$$" 2>/dev/null || true
         ${pkgs.procps}/bin/pkill -u "$USER" -f "[.]tte-wrapped|[t]erminaltexteffects" 2>/dev/null || true
         ${pkgs.procps}/bin/pkill -u "$USER" -f "[o]rg.omarchy.screensaver" 2>/dev/null || true
@@ -271,7 +269,7 @@ in
 
       trap exit_screensaver SIGINT SIGTERM SIGHUP SIGQUIT
       printf '\033]11;rgb:00/00/00\007'
-      ${pkgs.hyprland}/bin/hyprctl keyword cursor:invisible true >/dev/null 2>&1 || true
+      ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ cursor = { invisible = true } })" >/dev/null 2>&1 || true
 
       input_file="$XDG_RUNTIME_DIR/omarchy-screensaver.txt"
       ascii_source="${config.home.homeDirectory}/.local/share/omarchy-screensaver/nixos-ascii.txt"
@@ -359,7 +357,7 @@ in
         fi
       fi
 
-      ${pkgs.hyprland}/bin/hyprctl keyword cursor:invisible false >/dev/null 2>&1 || true
+      ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ cursor = { invisible = false } })" >/dev/null 2>&1 || true
       ${pkgs.procps}/bin/pkill -u "$USER" -f "[.]tte-wrapped|[t]erminaltexteffects" 2>/dev/null || true
 
       pids="$(${pkgs.hyprland}/bin/hyprctl clients -j | ${pkgs.jq}/bin/jq -r '.[] | select(.class == "org.omarchy.screensaver") | .pid')"
@@ -412,15 +410,6 @@ in
     '';
   };
 
-  home.file.".local/bin/zen" = {
-    executable = true;
-    text = ''
-      #!${pkgs.bash}/bin/bash
-      export GTK_USE_PORTAL=1
-      exec /run/current-system/sw/bin/zen "$@"
-    '';
-  };
-
   xdg.dataFile."xdg-desktop-portal/hyprland-portals.conf".text = ''
     [preferred]
     default=hyprland;gtk
@@ -458,15 +447,16 @@ in
   systemd.user.services.huioncore = {
     Unit = {
       Description = "Huion tablet core driver";
+      # Started by udev when the tablet is plugged in (modules/desktop/tablet.nix).
+      BindsTo = [ "dev-huiontablet.device" ];
+      After = [ "dev-huiontablet.device" "hyprland-session.target" ];
       PartOf = [ "hyprland-session.target" ];
-      After = [ "hyprland-session.target" ];
     };
     Service = {
       ExecStart = "/run/current-system/sw/bin/huioncore";
-      Restart = "always";
+      Restart = "on-failure";
       RestartSec = 5;
     };
-    Install.WantedBy = [ "hyprland-session.target" ];
   };
 
   xdg.dataFile."applications/yazi.desktop".text = ''
@@ -476,7 +466,7 @@ in
     GenericName=File Manager
     Comment=Terminal file manager
     Icon=yazi
-    Exec=alacritty -e yazi %f
+    Exec=ghostty -e yazi %f
     Terminal=false
     Categories=System;FileManager;
     MimeType=inode/directory;
@@ -540,7 +530,7 @@ in
     GenericName=End Session
     Comment=Log out of Hyprland
     Icon=cgpp-logout
-    Exec=${pkgs.hyprland}/bin/hyprctl dispatch exit
+    Exec=${pkgs.hyprland}/bin/hyprctl dispatch "hl.dsp.exit()"
     Terminal=false
     Categories=System;
     Keywords=logout;log out;session;exit;
@@ -678,17 +668,10 @@ in
     cmd=${pkgs.xdg-desktop-portal-termfilechooser}/share/xdg-desktop-portal-termfilechooser/yazi-wrapper.sh
     create_help_file=0
     default_dir=$HOME
-    env=TERMCMD=${pkgs.alacritty}/bin/alacritty --title YaziFilePicker -e
+    env=TERMCMD=${pkgs.ghostty}/bin/ghostty --title=YaziFilePicker -e
     open_mode=suggested
     save_mode=suggested
   '';
-
-  xdg.configFile."zen/e5hj9krg.Default Profile/user.js" = {
-    force = true;
-    text = ''
-      user_pref("widget.use-xdg-desktop-portal.file-picker", 1);
-    '';
-  };
 
   xdg.configFile."flameshot/flameshot.ini".text = ''
     [General]
