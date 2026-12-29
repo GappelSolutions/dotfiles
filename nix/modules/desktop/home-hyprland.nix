@@ -1,6 +1,121 @@
 { config, enableCaelestia ? true, lib, pkgs, ... }:
 
 let
+  # hypridle only sees keyboard/mouse input (via Hyprland), so playing on a controller lets the
+  # screensaver start. This watches every gamepad (logind gives the seat user access to joystick
+  # evdev nodes) and holds a logind idle inhibitor, which hypridle honours, until HOLD seconds
+  # after the last real input. Stick noise inside the dead zone is not input.
+  gamepadIdleInhibit = pkgs.writers.writePython3Bin "gamepad-idle-inhibit" {
+    libraries = [ pkgs.python3Packages.evdev ];
+    flakeIgnore = [ "E501" ]; # interpolated store paths
+  } ''
+    import selectors
+    import subprocess
+    import time
+
+    import evdev
+    from evdev import ecodes
+
+    HOLD = 60
+    RESCAN = 3
+    DEADZONE = 0.25
+    STICKS = {ecodes.ABS_X, ecodes.ABS_Y, ecodes.ABS_RX, ecodes.ABS_RY}
+    TRIGGERS = {ecodes.ABS_Z, ecodes.ABS_RZ}
+    HATS = {ecodes.ABS_HAT0X, ecodes.ABS_HAT0Y}
+    INHIBIT = [
+        "${pkgs.systemd}/bin/systemd-inhibit", "--what=idle",
+        "--who=gamepad-idle-inhibit", "--why=Controller in use",
+        "--mode=block", "${pkgs.coreutils}/bin/sleep", "infinity",
+    ]
+
+    sel = selectors.DefaultSelector()
+    devices = {}
+    last_input = 0.0
+    inhibitor = None
+
+
+    def is_gamepad(dev):
+        return ecodes.BTN_SOUTH in dev.capabilities().get(ecodes.EV_KEY, [])
+
+
+    def rescan():
+        for path in evdev.list_devices():
+            if path in devices:
+                continue
+            try:
+                dev = evdev.InputDevice(path)
+            except OSError:
+                continue
+            if not is_gamepad(dev):
+                dev.close()
+                continue
+            absinfo = dict(dev.capabilities().get(ecodes.EV_ABS, []))
+            devices[path] = (dev, absinfo)
+            sel.register(dev, selectors.EVENT_READ, path)
+            print(f"watching {path}: {dev.name}", flush=True)
+
+
+    def drop(path):
+        dev, _ = devices.pop(path)
+        sel.unregister(dev)
+        try:
+            dev.close()
+        except OSError:
+            pass
+        print(f"lost {path}", flush=True)
+
+
+    def is_input(event, absinfo):
+        if event.type == ecodes.EV_KEY:
+            return event.value == 1
+        if event.type != ecodes.EV_ABS:
+            return False
+        if event.code in HATS:
+            return event.value != 0
+        info = absinfo.get(event.code)
+        if info is None:
+            return False
+        span = info.max - info.min
+        if span <= 0:
+            return False
+        if event.code in STICKS:
+            centre = (info.max + info.min) / 2
+            return abs(event.value - centre) > DEADZONE * span / 2
+        if event.code in TRIGGERS:
+            return event.value - info.min > DEADZONE * span
+        return False
+
+
+    next_scan = 0.0
+    while True:
+        now = time.monotonic()
+        if now >= next_scan:
+            rescan()
+            next_scan = now + RESCAN
+        for key, _ in sel.select(timeout=1):
+            path = key.data
+            dev, absinfo = devices[path]
+            try:
+                events = list(dev.read())
+            except BlockingIOError:
+                continue
+            except OSError:
+                drop(path)
+                continue
+            if any(is_input(e, absinfo) for e in events):
+                last_input = time.monotonic()
+        now = time.monotonic()
+        active = now - last_input < HOLD
+        if active and inhibitor is None:
+            inhibitor = subprocess.Popen(INHIBIT)
+            print("controller active: idle inhibited", flush=True)
+        elif not active and inhibitor is not None:
+            inhibitor.terminate()
+            inhibitor.wait()
+            inhibitor = None
+            print("controller idle: inhibitor released", flush=True)
+  '';
+
   cursorName = "catppuccin-mocha-sky-cursors";
   cursorSize = 24;
   desktopIconOverrides = pkgs.runCommand "desktop-icon-overrides" { } ''
@@ -260,6 +375,7 @@ in
 
       exit_screensaver() {
         log "exit"
+        printf '\033[?1006l\033[?1003l'
         ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ cursor = { invisible = false } })" >/dev/null 2>&1 || true
         ${pkgs.procps}/bin/pkill -P "$$" 2>/dev/null || true
         ${pkgs.procps}/bin/pkill -u "$USER" -f "[.]tte-wrapped|[t]erminaltexteffects" 2>/dev/null || true
@@ -269,6 +385,10 @@ in
 
       trap exit_screensaver SIGINT SIGTERM SIGHUP SIGQUIT
       printf '\033]11;rgb:00/00/00\007'
+      # Report every mouse move and click as input (any-event tracking + SGR encoding), so the
+      # `read` below sees the mouse too. hypridle's on-resume can't be relied on: it fires
+      # during the launch grace and is ignored.
+      printf '\033[?1003h\033[?1006h'
       ${pkgs.hyprland}/bin/hyprctl eval "hl.config({ cursor = { invisible = true } })" >/dev/null 2>&1 || true
 
       input_file="$XDG_RUNTIME_DIR/omarchy-screensaver.txt"
@@ -439,6 +559,19 @@ in
     };
     Service = {
       ExecStart = "${pkgs.hypridle}/bin/hypridle -c ${config.xdg.configHome}/hypr/hypridle.conf";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ "hyprland-session.target" ];
+  };
+
+  systemd.user.services.gamepad-idle-inhibit = {
+    Unit = {
+      Description = "Keep hypridle from firing while a controller is in use";
+      PartOf = [ "hyprland-session.target" ];
+      After = [ "hyprland-session.target" ];
+    };
+    Service = {
+      ExecStart = "${gamepadIdleInhibit}/bin/gamepad-idle-inhibit";
       Restart = "on-failure";
     };
     Install.WantedBy = [ "hyprland-session.target" ];
@@ -677,11 +810,9 @@ in
     [General]
     contrastOpacity=190
     contrastUiColor=#161821
-    disabledGrimWarning=true
     drawColor=#E27878
     predefinedColorPaletteLarge=false
     uiColor=#84A0C6
-    useGrimAdapter=true
     userColors=#E27878, #B4BE82, #E2A478, #84A0C6, #A093C7, #89B8C2, #C6C8D1, #6B7089, picker
   '';
 
