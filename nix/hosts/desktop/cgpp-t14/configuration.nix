@@ -21,6 +21,13 @@ in
 
   networking.hostName = "cgpp-t14-nix";
 
+  # Compressed swap in RAM. Without any swap, a memory spike (e.g. the Sunlit modpack, ~9.6 GB
+  # on its own) makes the kernel OOM killer take out the biggest process instead of paging.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
   # Lets cgpp manage `tailscale serve` without sudo (T3 Code is served on the tailnet over HTTPS).
   services.tailscale.extraSetFlags = [ "--operator=cgpp" ];
 
