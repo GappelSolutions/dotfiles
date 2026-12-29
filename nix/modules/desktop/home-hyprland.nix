@@ -183,6 +183,11 @@ in
       hl.env("HYPRCURSOR_SIZE", "${toString cursorSize}")
 
       hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1.0 })
+      -- USB-C leaves two DisplayPort lanes next to USB 3, so the EIZO's preferred 4K mode is 30 Hz.
+      hl.monitor({ output = "desc:Eizo Nanao Corporation EV2740X", mode = "2560x1440@59.95", position = "auto", scale = 1.0 })
+      -- Lid closed: external monitor only. logind ignores the lid while docked.
+      hl.bind("switch:on:Lid Switch", function() hl.monitor({ output = "eDP-1", disabled = true }) end, { locked = true })
+      hl.bind("switch:off:Lid Switch", function() hl.monitor({ output = "eDP-1", disabled = false, mode = "preferred", position = "auto", scale = 1.0 }) end, { locked = true })
 
       hl.config({
         input = {
