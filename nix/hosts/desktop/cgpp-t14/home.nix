@@ -1,10 +1,12 @@
-{ enableCaelestia ? true, lib, ... }:
+{ enableCaelestia ? true, lib, pkgs, ... }:
 
 {
   imports = [
     ../../../modules/shared/home-cli.nix
     ../../../modules/shared/home-dotfiles.nix
+    ../../../modules/shared/home-t3-config.nix
     ../../../modules/desktop/home-hyprland.nix
+    ../../../modules/desktop/home-librewolf.nix
     ../../../modules/desktop/home-owncloud.nix
     ../../../modules/desktop/home-shortcuts.nix
     ../../../modules/desktop/home-windows-vm.nix
@@ -15,8 +17,11 @@
   home.username = "cgpp";
   home.homeDirectory = "/home/cgpp";
 
-  xdg.configFile."alacritty".source =
-    ../../../../alacritty/.config/alacritty;
+  # T3 Code desktop app (AppImage, nix/pkgs/t3code). Only this user, not wife.
+  home.packages = [ (pkgs.callPackage ../../../pkgs/t3code/package.nix { }) ];
+
+  xdg.configFile."ghostty".source =
+    ../../../../ghostty/.config/ghostty;
 
   # gnome-keyring runs on this host (modules/desktop/hyprland.nix).
   programs.git.settings.credential.credentialStore = "secretservice";

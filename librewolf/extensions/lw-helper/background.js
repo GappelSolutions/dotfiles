@@ -1,4 +1,4 @@
-// Ctrl+1..9 are Sidebery's switch_to_tab_N (set by install.ps1): they count the active
+// Ctrl+1..9 are Sidebery's switch_to_tab_N (set by the installers): they count the active
 // workspace's own pins, which Firefox's built-in Ctrl+N can't since pinned tabs never hide.
 
 // Pinned tabs remember the URL they were pinned with ("home", kept in session data so it
@@ -70,7 +70,7 @@ browser.tabs.onRemoved.addListener(async (tabId, { isWindowClosing }) => {
 refreshIndexes(true)
 
 // Sideloaded themes start disabled and extensions.activeThemeID alone doesn't switch them.
-// Enable Iceberg once per theme version (install.ps1 reinstalling a changed theme disables it
+// Enable Iceberg once per theme version (an installer reinstalling a changed theme disables it
 // again); picking another theme later sticks until the next theme update.
 browser.management.get('iceberg-theme@cgpp').then(async theme => {
   const { themeApplied } = await browser.storage.local.get('themeApplied')

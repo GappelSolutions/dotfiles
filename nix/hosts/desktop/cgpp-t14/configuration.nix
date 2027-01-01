@@ -21,6 +21,16 @@ in
 
   networking.hostName = "cgpp-t14-nix";
 
+  # Compressed swap in RAM. Without any swap, a memory spike (e.g. the Sunlit modpack, ~9.6 GB
+  # on its own) makes the kernel OOM killer take out the biggest process instead of paging.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
+  # Lets cgpp manage `tailscale serve` without sudo (T3 Code is served on the tailnet over HTTPS).
+  services.tailscale.extraSetFlags = [ "--operator=cgpp" ];
+
   users.users.cgpp = {
     isNormalUser = true;
     initialPassword = "ASDQWEasdqweASDQWE123";
@@ -36,7 +46,9 @@ in
       "dialout"
     ];
     shell = pkgs.zsh;
-    openssh.authorizedKeys.keys = sshKeys.cgpp;
+    openssh.authorizedKeys.keys = sshKeys.cgpp ++ [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHflEu2znFC9TVaJ4dfVGzNZF0k/qmFWgJMYaIVCBe3r cgpp@wsl-box"
+    ];
   };
 
   users.users.wife = {
@@ -50,6 +62,8 @@ in
       "input"
       "lp"
       "scanner"
+      # windows-rdp waits for the VM's journald logs (modules/desktop/home-windows-vm.nix).
+      "systemd-journal"
     ];
     shell = pkgs.zsh;
   };
@@ -64,9 +78,7 @@ in
 
   console.keyMap = "de";
 
-  environment.systemPackages = [
-    inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ] ++ (with pkgs; [
+  environment.systemPackages = (with pkgs; [
     git
     gh
     codex

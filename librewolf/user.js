@@ -1,4 +1,5 @@
-// LibreWolf user prefs (copied into the profile by install.ps1, re-applied on every start)
+// LibreWolf user prefs (put into the profile by win-host/bin/librewolf-install.ps1 or
+// nix/modules/desktop/home-librewolf.nix; re-applied on every start)
 
 // --- session: reopen all tabs, keep logins --------------------------------
 user_pref("browser.startup.page", 3);
@@ -51,7 +52,7 @@ user_pref("browser.ctrlTab.sortByRecentlyUsed", false);
 user_pref("ui.key.menuAccessKeyFocuses", false);
 
 // --- extensions --------------------------------------------------------------
-// install.ps1 drops .xpi files into <profile>/extensions; enable them without a prompt
+// the installers drop .xpi files into <profile>/extensions; enable them without a prompt
 user_pref("extensions.autoDisableScopes", 0);
 user_pref("extensions.enabledScopes", 15);
 // local unsigned add-ons (iceberg theme, lw-helper)

@@ -1,4 +1,4 @@
-{ enableCaelestia ? true, lib, ... }:
+{ enableCaelestia ? true, lib, pkgs, ... }:
 
 {
   imports = [
@@ -15,8 +15,11 @@
   home.username = "wife";
   home.homeDirectory = "/home/wife";
 
-  xdg.configFile."alacritty".source =
-    ../../../../alacritty/.config/alacritty;
+  # Plain LibreWolf; the configured one (Sidebery workspaces etc.) is cgpp's only.
+  home.packages = [ pkgs.librewolf ];
+
+  xdg.configFile."ghostty".source =
+    ../../../../ghostty/.config/ghostty;
 
   # gnome-keyring runs on this host (modules/desktop/hyprland.nix).
   programs.git.settings.credential.credentialStore = "secretservice";
